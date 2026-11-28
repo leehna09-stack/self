@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>가족 카드게임 정산</title>
+<style>
+:root{--bg:#f6f4ef;--fg:#222;--card:#fff;--line:#ddd;--pos:#1a7f37;--neg:#c62828;--acc:#2f5fd0}
+@media(prefers-color-scheme:dark){:root{--bg:#171717;--fg:#eee;--card:#242424;--line:#3a3a3a;--pos:#5fd37d;--neg:#ff8a80;--acc:#7da2ff}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;max-width:480px;margin-inline:auto}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:15px;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+button{cursor:pointer}button.main{background:var(--acc);color:#fff;border:0}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:6px}.row input{flex:1;min-width:0}
+.win{display:flex;flex-wrap:wrap;gap:8px}.win button{flex:1 1 40%;padding:12px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+.pos{color:var(--pos);font-weight:600}.neg{color:var(--neg);font-weight:600}
+small{opacity:.7}
+</style>
+</head>
+<body>
+<h1>🃏 가족 카드게임 정산</h1>
+
+<section>
+  <h2>1. 참가자 · 참가비</h2>
+  <div class="row"><input id="name" placeholder="이름 입력" maxlength="10"><button id="add">추가</button></div>
+  <div id="plist"></div>
+  <div class="row" style="margin-top:8px"><span>판당 참가비</span><input id="ante" type="number" min="0" step="100" value="1000"><span>원</span></div>
+</section>
+
+<section>
+  <h2>2. 이번 판 승자 <small id="potinfo"></small></h2>
+  <div class="win" id="win"></div>
+</section>
+
+<section>
+  <h2>3. 누적 손익</h2>
+  <table id="board"></table>
+  <div class="row" style="margin-top:10px"><button id="undo">↩ 마지막 판 취소</button><button id="reset">전체 초기화</button></div>
+  <small id="count"></small>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+let S;
+try { S = JSON.parse(localStorage.getItem('cardpot')); } catch {}
+S = S || { players: [], rounds: [] }; // round = {ante, players:[name], winner:name}
+const save = () => { try { localStorage.setItem('cardpot', JSON.stringify(S)); } catch {} };
+const won = n => (n > 0 ? '+' : '') + n.toLocaleString() + '원';
+const ante = () => Math.max(0, Math.floor(+$('ante').value) || 0);
+
+// 손익 = 참가한 판마다 -참가비, 이긴 판은 +(참가비 × 인원)
+function balances() {
+  const b = Object.fromEntries(S.players.map(p => [p, 0]));
+  for (const r of S.rounds) {
+    for (const p of r.players) b[p] = (b[p] || 0) - r.ante;
+    b[r.winner] = (b[r.winner] || 0) + r.ante * r.players.length;
+  }
+  return b;
+}
+
+function render() {
+  $('plist').replaceChildren(...S.players.map(p => {
+    const d = document.createElement('div'); d.className = 'row';
+    const s = document.createElement('span'); s.style.flex = 1; s.textContent = p;
+    const x = document.createElement('button'); x.textContent = '삭제';
+    x.onclick = () => { S.players = S.players.filter(q => q !== p); save(); render(); };
+    d.append(s, x); return d;
+  }));
+  const n = S.players.length;
+  $('potinfo').textContent = n ? `(판돈 ${(n * ante()).toLocaleString()}원 = ${n}명 × ${ante().toLocaleString()}원)` : '';
+  $('win').replaceChildren(...S.players.map(p => {
+    const b = document.createElement('button'); b.textContent = '🏆 ' + p;
+    b.onclick = () => {
+      if (n < 2) return;
+      S.rounds.push({ ante: ante(), players: [...S.players], winner: p }); save(); render();
+    };
+    return b;
+  }));
+  const bal = balances(), wins = {};
+  S.rounds.forEach(r => wins[r.winner] = (wins[r.winner] || 0) + 1);
+  const rows = Object.keys(bal).sort((a, b) => bal[b] - bal[a]);
+  const t = $('board'); t.replaceChildren();
+  t.insertAdjacentHTML('beforeend', '<tr><th>이름</th><th>승</th><th>손익</th></tr>');
+  rows.forEach(p => {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = p;
+    tr.insertCell().textContent = wins[p] || 0;
+    const c = tr.insertCell(); c.textContent = won(bal[p]); c.className = bal[p] > 0 ? 'pos' : bal[p] < 0 ? 'neg' : '';
+  });
+  $('count').textContent = `총 ${S.rounds.length}판 진행` + (S.rounds.length && rows.length ? ` · 현재 1등: ${rows[0]}` : '');
+}
+
+$('add').onclick = () => {
+  const v = $('name').value.trim();
+  if (!v || S.players.includes(v)) return;
+  S.players.push(v); $('name').value = ''; save(); render();
+};
+$('name').onkeydown = e => e.key === 'Enter' && $('add').click();
+$('ante').oninput = render;
+$('undo').onclick = () => { S.rounds.pop(); save(); render(); };
+$('reset').onclick = () => { if (confirm('판 기록을 모두 지울까요? (참가자는 유지)')) { S.rounds = []; save(); render(); } };
+render();
+</script>
+</body>
+</html>
