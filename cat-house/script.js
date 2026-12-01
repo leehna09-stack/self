@@ -150,16 +150,6 @@ function getPlaces(person, date, list) {
   return out;
 }
 
-// 장소가 두 곳인 날, 그 장소에 있는 때가 오전인지 오후인지 (하루 종일이면 빈 글자)
-function halfOf(person, date, place) {
-  const parts = getPlaces(person, date);
-  const at = parts.indexOf(place);
-  if (parts.length < 2 || at < 0) {
-    return "";
-  }
-  return at === 0 ? "오전" : at === parts.length - 1 ? "오후" : "";
-}
-
 // 특정 날짜에 산본집에 사람이 있는지 (오전이나 오후에 잠깐이라도 있으면 true)
 function hasPersonAtHome(dateString, list) {
   for (let i = 0; i < people.length; i++) {
@@ -1296,14 +1286,6 @@ function drawCalendar() {
       if (getPlaces(people[i], dateString).indexOf(viewPlace) >= 0) {
         const line = document.createElement("div");
         line.textContent = people[i];
-        // 이동하는 날은 그 장소에 있는 때(오전/오후)를 작게 붙임
-        const half = halfOf(people[i], dateString, viewPlace);
-        if (half !== "") {
-          const tag = document.createElement("small");
-          tag.className = "day-half";
-          tag.textContent = half;
-          line.appendChild(tag);
-        }
         nameBox.appendChild(line);
       }
     }
@@ -3209,10 +3191,7 @@ function renderLoc() {
   });
   if (home.length > 0) {
     banner.className = "loc-banner ok";
-    banner.textContent = "🏠 산본집에 " + home.map(function (p) {
-      const half = halfOf(p, d, "산본집");
-      return half === "" ? p : p + "(" + half + ")";
-    }).join("·") + " 있어요";
+    banner.textContent = "🏠 산본집에 " + home.join("·") + " 있어요";
   } else {
     banner.className = "loc-banner warn";
     banner.textContent = "🏠 산본집 빈집 " + getEmptyDays(d) + "일차";
