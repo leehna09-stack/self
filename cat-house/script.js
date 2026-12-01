@@ -115,10 +115,45 @@ function getPlace(person, date, list) {
   return defaultPlaces[person];
 }
 
-// 특정 날짜에 산본집에 사람이 있는지 (true/false)
+// 그 날짜에 그 사람에게 적용되는 일정 (겹치면 getPlace와 같은 규칙으로 맨 앞 하나, 없으면 null)
+function scheduleOn(person, date, list) {
+  const src = list || schedules;
+  for (let i = 0; i < src.length; i++) {
+    const s = src[i];
+    if (s.person === person && date >= s.startDate && date <= s.endDate) {
+      return s;
+    }
+  }
+  return null;
+}
+
+// 하루 안에 그 사람이 있는 장소들, 오전 → 오후 순서
+// 가는 날: [이동 전 장소, 가는 곳] / 오는 날: [있던 곳, 이동 후 장소] / 그 밖의 날: [그날 장소]
+// (일정에 저장된 날짜만으로 계산해서, 이미 저장된 일정에도 그대로 적용됨)
+function getPlaces(person, date, list) {
+  const s = scheduleOn(person, date, list);
+  const cur = getPlace(person, date, list);
+  const out = [];
+  if (s !== null && s.startDate === date) {
+    const before = getPlace(person, shiftDate(date, -1), list);
+    if (before !== cur) {
+      out.push(before);
+    }
+  }
+  out.push(cur);
+  if (s !== null && s.endDate === date) {
+    const after = getPlace(person, shiftDate(date, 1), list);
+    if (after !== cur && out.indexOf(after) < 0) {
+      out.push(after);
+    }
+  }
+  return out;
+}
+
+// 특정 날짜에 산본집에 사람이 있는지 (오전이나 오후에 잠깐이라도 있으면 true)
 function hasPersonAtHome(dateString, list) {
   for (let i = 0; i < people.length; i++) {
-    if (getPlace(people[i], dateString, list) === "산본집") {
+    if (getPlaces(people[i], dateString, list).indexOf("산본집") >= 0) {
       return true;
     }
   }
@@ -1248,7 +1283,7 @@ function drawCalendar() {
     const nameBox = document.createElement("div");
     nameBox.className = "day-names";
     for (let i = 0; i < people.length; i++) {
-      if (getPlace(people[i], dateString) === viewPlace) {
+      if (getPlaces(people[i], dateString).indexOf(viewPlace) >= 0) {
         const line = document.createElement("div");
         line.textContent = people[i];
         nameBox.appendChild(line);
@@ -3129,8 +3164,17 @@ function renderLoc() {
     g.appendChild(el("span", "tn", p));
     for (let i = 1; i <= n; i++) {
       const ds = makeDateString(y, m, i);
-      const place = getPlace(p, ds);
-      g.appendChild(cell(PLACE_CLASS[place], ds, p + " " + shortDay(ds) + " " + PLACE_SHORT[place]));
+      const parts = getPlaces(p, ds);
+      if (parts.length === 1) {
+        g.appendChild(cell(PLACE_CLASS[parts[0]], ds, p + " " + shortDay(ds) + " " + PLACE_SHORT[parts[0]]));
+      } else {
+        // 이동하는 날: 왼쪽 반은 오전 장소, 오른쪽 반은 오후 장소
+        const am = parts[0];
+        const pm = parts[parts.length - 1];
+        const c = cell("split", ds, p + " " + shortDay(ds) + " 오전 " + PLACE_SHORT[am] + ", 오후 " + PLACE_SHORT[pm]);
+        c.style.background = "linear-gradient(90deg, var(--" + PLACE_CLASS[am] + ") 50%, var(--" + PLACE_CLASS[pm] + ") 50%)";
+        g.appendChild(c);
+      }
     }
   });
   g.appendChild(el("span", "tn", "빈집"));
@@ -3143,7 +3187,7 @@ function renderLoc() {
   // 빈집 알림
   const banner = document.getElementById("locBanner");
   const home = people.filter(function (p) {
-    return getPlace(p, d) === "산본집";
+    return getPlaces(p, d).indexOf("산본집") >= 0;
   });
   if (home.length > 0) {
     banner.className = "loc-banner ok";
@@ -3184,8 +3228,16 @@ function renderLoc() {
     } else {
       row.appendChild(el("span", ""));
     }
-    const place = getPlace(p, d);
-    row.appendChild(el("span", "loc-badge " + PLACE_CLASS[place], PLACE_SHORT[place]));
+    const parts = getPlaces(p, d);
+    if (parts.length === 1) {
+      row.appendChild(el("span", "loc-badge " + PLACE_CLASS[parts[0]], PLACE_SHORT[parts[0]]));
+    } else {
+      // 이동하는 날: 위는 오전 장소, 아래는 오후 장소
+      const stack = el("span", "loc-badges");
+      stack.appendChild(el("span", "loc-badge " + PLACE_CLASS[parts[0]], PLACE_SHORT[parts[0]]));
+      stack.appendChild(el("span", "loc-badge " + PLACE_CLASS[parts[parts.length - 1]], PLACE_SHORT[parts[parts.length - 1]]));
+      row.appendChild(stack);
+    }
     list.appendChild(row);
   });
 }

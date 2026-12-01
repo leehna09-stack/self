@@ -1980,3 +1980,15 @@ textarea:focus-visible {
 .birthday-pop-btn:hover {
   background-color: #57514d;
 }
+
+/* 이동하는 날: 가족 위치의 위아래 배지 */
+.loc-badges {
+  display: grid;
+  gap: 2px;
+}
+
+.loc-badges .loc-badge {
+  padding: 1px 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
