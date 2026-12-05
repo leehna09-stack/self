@@ -68,9 +68,10 @@
   function calc() {
     const e = S.ev, g = +e.guests || 0, meal = (+e.meal || 0) * g, rent = +e.rental || 0, k = 1 + (e.vat ? .1 : 0);
     const sv = S.costs.filter(c => c.g === 'hall'), sum = (L, f = () => true) => L.filter(f).reduce((n, c) => n + (+c.amount || 0), 0);
-    const hall = Math.round((rent + meal + sum(sv)) * k), hallPaid = Math.round(((e.rentalPaid ? rent : 0) + (e.mealPaid ? meal : 0) + sum(sv, c => c.paid)) * k);
-    const sdm = sum(S.costs.filter(c => c.g === 'sdm')), sdmPaid = sum(S.costs.filter(c => c.g === 'sdm'), c => c.paid);
-    const etc = sum(S.costs.filter(c => c.g === 'etc')), etcPaid = sum(S.costs.filter(c => c.g === 'etc'), c => c.paid);
+    const got = L => L.reduce((n, c) => n + (c.paid ? (+c.amount || 0) : Math.min(+c.paidAmt || 0, +c.amount || 0)), 0);   // 결제 완료 체크 또는 일부 선납(계약금 등)
+    const hall = Math.round((rent + meal + sum(sv)) * k), hallPaid = Math.min(hall, Math.round(((e.rentalPaid ? rent : 0) + (e.mealPaid ? meal : 0) + got(sv)) * k) + (+e.hallDep || 0));   // hallDep: 계약금 선납(식대에서 차감)
+    const sdm = sum(S.costs.filter(c => c.g === 'sdm')), sdmPaid = got(S.costs.filter(c => c.g === 'sdm'));
+    const etc = sum(S.costs.filter(c => c.g === 'etc')), etcPaid = got(S.costs.filter(c => c.g === 'etc'));
     const total = hall + sdm + etc, paid = hallPaid + sdmPaid + etcPaid;
     return { meal, hall, sdm, etc, total, paid, unpaid: total - paid, left: (+S.budget || 0) - total, by: { hall, sdm, etc } };
   }
@@ -130,13 +131,16 @@
     const e = S.ev, c = calc();
     const crow = r => `<div class="crow"><label class="ck"><input type="checkbox" data-k="paid" data-id="${r.id}"${r.paid ? ' checked' : ''} aria-label="결제 완료"></label>
       <input class="l" data-k="label" data-id="${r.id}" value="${esc(r.label)}" placeholder="항목" aria-label="항목 이름">${num(r.id, 'amount', r.amount, '만원')}
-      <button type="button" class="x" data-act="rm" data-id="${r.id}" aria-label="삭제">×</button><input class="m" data-k="memo" data-id="${r.id}" value="${esc(r.memo)}" placeholder="업체 · 메모" aria-label="메모"></div>`;
+      <button type="button" class="x" data-act="rm" data-id="${r.id}" aria-label="삭제">×</button>
+      <div class="m2"><input class="m" data-k="memo" data-id="${r.id}" value="${esc(r.memo)}" placeholder="업체 · 메모" aria-label="메모">${num(r.id, 'paidAmt', r.paidAmt ?? '', '선납')}</div></div>`;
     const group = g => `<section class="card"><h2>${g.t} <b id="sum-${g.id}">${won(c.by[g.id])}</b></h2>${g.id === 'hall' ? `
       <div class="crow"><label class="ck"><input type="checkbox" data-ev="rentalPaid"${e.rentalPaid ? ' checked' : ''} aria-label="대관료 결제 완료"></label><span class="l">대관료</span>
         <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="rental" value="${esc(e.rental)}" placeholder="만원" aria-label="대관료(만원)"></div>
       <div class="crow meal"><label class="ck"><input type="checkbox" data-ev="mealPaid"${e.mealPaid ? ' checked' : ''} aria-label="식대 결제 완료"></label><span class="l">식대 <small>1인 × 보증인원</small></span>
         <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="meal" value="${esc(e.meal)}" placeholder="1인 만원" aria-label="식대 1인(만원)"><span class="x"></span>
         <span class="m">× <input class="g" type="number" inputmode="numeric" min="0" data-ev="guests" value="${esc(e.guests)}" placeholder="보증인원" aria-label="보증인원(명)">명 = <b id="mealsum">${won(c.meal)}</b></span></div>
+      <div class="crow dep"><span class="ck"></span><span class="l">계약금 선납 <small>식대에서 차감</small></span>
+        <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="hallDep" value="${esc(e.hallDep ?? '')}" placeholder="만원" aria-label="예식장 계약금 선납(만원)"></div>
       <p class="s">기타 서비스</p>` : ''}
       ${S.costs.filter(r => r.g === g.id).map(crow).join('')}
       ${g.id === 'hall' ? `<label class="chk"><input type="checkbox" data-ev="vat"${e.vat ? ' checked' : ''}> 부가세 10% 별도 (예식장 합계에 더해 계산)</label>` : ''}
@@ -146,7 +150,7 @@
       <dl class="kv"><dt>예상 지출</dt><dd id="s-total">${won(c.total)}</dd><dt>남은 예산</dt><dd id="s-left">${S.budget ? won(c.left) : '-'}</dd>
         <dt>결제 완료</dt><dd id="s-paid">${won(c.paid)}</dd><dt>남은 결제</dt><dd id="s-unpaid">${won(c.unpaid)}</dd></dl>
       <div class="bar"><i id="s-bar" style="width:${S.budget ? Math.min(100, Math.round(c.total / S.budget * 100)) : 0}%"></i></div>
-      <p class="s">체크(□)는 결제 완료 표시예요. 금액 단위는 만원이고, 모르는 항목은 비워 두세요.</p></section>${GROUPS.map(group).join('')}`;
+      <p class="s">체크(□)는 결제 완료, 오른쪽 아래 “선납”은 계약금처럼 일부만 낸 금액이에요. 단위는 만원이고, 모르는 항목은 비워 두세요.</p></section>${GROUPS.map(group).join('')}`;
   }
   function updateSums() {
     const c = calc(), set = (id, t) => { const el = $('#' + id); if (el) el.textContent = t; };
@@ -252,7 +256,7 @@
     const t = e.target, k = t.dataset.k, ev = t.dataset.ev;
     if (ev && t.type !== 'checkbox') { S.ev[ev] = t.value; save(); updateSums(); }
     else if (k === 'budget') { S.budget = +t.value || 0; save(); updateSums(); }
-    else if (k && t.dataset.id) { const r = S.costs.find(c => c.id === t.dataset.id); if (r && k !== 'paid') { r[k] = t.value; save(); if (k === 'amount') updateSums(); } }
+    else if (k && t.dataset.id) { const r = S.costs.find(c => c.id === t.dataset.id); if (r && k !== 'paid') { r[k] = t.value; save(); if (k === 'amount' || k === 'paidAmt') updateSums(); } }
   });
 
   /* ───────── 설정 · 백업 ───────── */

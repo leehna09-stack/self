@@ -75,9 +75,11 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
 .crow span.l { padding: 8px 0; }
 .crow span.l small { color: var(--muted); font-size: 10px; margin-left: 4px; }
 .crow .x { border: 0; background: none; color: var(--muted); font-size: 16px; min-height: 32px; padding: 0; }
-.crow .m { grid-column: 2 / -1; min-height: 32px; font-size: 12px; padding: 4px 8px; margin-top: 4px; }
+.crow .m2 { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; margin-top: 4px; }
+.crow .m2 input { min-height: 32px; font-size: 12px; padding: 4px 8px; }
+.crow .m2 .n { text-align: right; }
 .crow .n { text-align: right; }
-.crow.meal .m { display: flex; align-items: center; gap: 6px; border: 0; padding: 4px 0 0; min-height: 0; color: var(--muted); font-size: 11px; }
+.crow.meal .m { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; border: 0; padding: 4px 0 0; min-height: 0; color: var(--muted); font-size: 11px; }
 .crow.meal .m .g { width: 84px; min-height: 32px; padding: 4px 8px; font-size: 13px; }
 .crow.meal .m b { margin-left: auto; color: var(--text); font-weight: 500; }
 .crow.tot { grid-template-columns: minmax(0, 1fr) 120px; border-top: 0; }
