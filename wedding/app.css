@@ -108,3 +108,15 @@ dialog::backdrop { background: rgba(17, 17, 17, .35); }
 .ws h3 { margin: 0; font-size: 12px; font-weight: 500; }
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; font-size: 11px; z-index: 20; max-width: calc(100vw - 40px); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* 예식장 이름 검색 결과 */
+.suggest { position: relative; }
+.sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 2px 0 0; padding: 0; list-style: none; background: var(--bg); border: 1px solid var(--text); max-height: 240px; overflow-y: auto; }
+.sug li { border-top: 1px solid var(--line); }
+.sug li:first-child { border-top: 0; }
+.sug button { width: 100%; border: 0; background: transparent; text-align: left; padding: 10px 12px; display: grid; gap: 2px; color: var(--text); }
+.sug button b { font-weight: 500; font-size: 13px; }
+.sug button span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.sug button:hover, .sug button:focus-visible { background: var(--soft); }
+.sug .note { padding: 10px 12px; color: var(--muted); font-size: 11px; }
+.keyrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
