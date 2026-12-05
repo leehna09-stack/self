@@ -170,7 +170,8 @@
 <nav class="wtab" aria-label="주 메뉴"><div class="in">${TABS.map(([k, t, d]) => `<a class="wt" data-tab="${k}" href="#${k}"><span class="ind">${svg(d)}</span><span>${t}</span></a>`).join('')}
   <button type="button" class="wt" id="wtSet" aria-haspopup="dialog"><span class="ind">${svg(gear)}</span><span>설정</span></button></div></nav>
 <dialog id="evdlg" aria-labelledby="evh"><form id="evform" class="edit" method="dialog"><h2 id="evh">예식 정보</h2>
-  <label>확정한 예식장 이름<input name="hall" maxlength="60" autocomplete="off"></label>
+  <div class="suggest"><label>확정한 예식장 이름 <small>이름을 입력하면 검색 결과가 나와요</small><input name="hall" maxlength="60" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hallSug" aria-autocomplete="list"></label>
+    <ul id="hallSug" class="sug" role="listbox" aria-label="예식장 검색 결과" hidden></ul></div>
   <label>위치 (주소)<input name="addr" maxlength="200" autocomplete="off"></label>
   <div class="row2"><label>예식 날짜<input name="date" type="date" required></label><label>시간<input name="time" type="time"></label></div>
   <div class="row2"><label>보증인원 (명)<input name="guests" type="number" inputmode="numeric" min="0"></label><label>예식장 연락처<input name="phone" type="tel" inputmode="tel" maxlength="30"></label></div>
@@ -186,6 +187,8 @@
     <div class="row"><button type="button" class="btn" id="wsExport">내보내기</button><label class="btn">가져오기<input type="file" id="wsImport" accept="application/json" hidden></label></div><p class="s" id="wsMsg" aria-live="polite"></p></section>
   <section><h3>체크리스트</h3><p class="s">지운 기본 항목을 되돌리거나, 체크 표시만 모두 해제할 수 있어요.</p>
     <div class="row"><button type="button" class="btn" id="wsRestore">지운 기본 항목 복원</button><button type="button" class="btn" id="wsUncheck">체크 모두 해제</button></div></section>
+  <section><h3>예식장 검색 (선택)</h3><p class="s">예식장 이름으로 주소·전화번호를 찾아 줘요. 카카오 REST API 키를 넣으면 더 정확해요. 키가 없으면 무료 OpenStreetMap 검색을 써서 결과가 적을 수 있어요.</p>
+    <div class="keyrow"><input id="wsKey" autocomplete="off" placeholder="카카오 REST API 키 (developers.kakao.com)" aria-label="카카오 REST API 키"><button type="button" class="btn" id="wsKeySave">저장</button></div><p class="s" id="wsKeyMsg" aria-live="polite"></p></section>
   <section><h3>초기화</h3><button type="button" class="btn" id="wsReset">모든 데이터 지우기</button></section>
   <div class="foot"><button type="button" class="btn primary" id="wsClose">닫기</button></div></div></dialog>
 <div class="toast" id="toast" hidden></div>`);
@@ -203,7 +206,43 @@
   /* ───────── 입력창 ───────── */
   const dlg = id => $('#' + id);
   const close = id => dlg(id).close();
-  function openEv() { const f = $('#evform'); for (const k of ['hall', 'addr', 'date', 'time', 'guests', 'phone']) f[k].value = S.ev[k] ?? ''; dlg('evdlg').showModal(); }
+  /* ───────── 예식장 이름 검색 → 선택하면 주소·전화번호 자동 입력 ───────── */
+  const KKEY = 'wedding-kakao-key', kakaoKey = () => { try { return localStorage.getItem(KKEY) || ''; } catch { return ''; } };
+  async function searchHalls(q) {
+    const key = kakaoKey();
+    if (key) {
+      let r; try { r = await fetch('https://dapi.kakao.com/v2/local/search/keyword.json?size=6&query=' + encodeURIComponent(q), { headers: { Authorization: 'KakaoAK ' + key } }); } catch { throw new Error('카카오 검색에 연결하지 못했어요.'); }
+      if (r.status === 401 || r.status === 403) throw new Error('카카오 키가 거부됐어요. 설정에서 키와 “카카오맵” 사용 설정을 확인해 주세요.');
+      if (!r.ok) throw new Error('카카오 검색에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      return ((await r.json()).documents || []).map(d => ({ name: d.place_name, addr: d.road_address_name || d.address_name || '', phone: d.phone || '', cat: (d.category_name || '').split(' > ').slice(-1)[0] }));
+    }
+    let r; try { r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=kr&addressdetails=1&accept-language=ko&q=' + encodeURIComponent(q)); } catch { throw new Error('검색에 연결하지 못했어요.'); }
+    if (!r.ok) throw new Error('검색에 실패했어요. 잠시 후 다시 시도해 주세요.');
+    return (await r.json()).map(d => { const a = d.address || {}; return { name: d.name || (d.display_name || '').split(',')[0].trim(), phone: '', cat: '',
+      addr: [a.state, a.city || a.county, a.borough || a.city_district, a.suburb, a.road, a.house_number].filter(Boolean).join(' ') || d.display_name }; });
+  }
+  let sugTimer = 0, sugSeq = 0, sugList = [];
+  const sug = () => $('#hallSug');
+  function showSug(html) { const u = sug(); u.innerHTML = html; u.hidden = !html; $('#evform').hall.setAttribute('aria-expanded', String(!!html)); }
+  $('#evform').hall.addEventListener('input', e => {
+    clearTimeout(sugTimer); const q = e.target.value.trim(), my = ++sugSeq;
+    if (q.length < 2) { showSug(''); return; }
+    showSug('<li class="note">검색 중…</li>');
+    sugTimer = setTimeout(async () => {
+      try {
+        const L = await searchHalls(q); if (my !== sugSeq) return; sugList = L;
+        showSug(L.length ? L.map((h, i) => `<li role="option"><button type="button" data-sug="${i}"><b>${esc(h.name)}</b><span>${esc(h.addr)}${h.phone ? ' · ' + esc(h.phone) : ''}${h.cat ? ' · ' + esc(h.cat) : ''}</span></button></li>` ).join('') : '<li class="note">검색 결과가 없어요. 직접 입력해 주세요.</li>');
+      } catch (err) { if (my === sugSeq) showSug(`<li class="note">${esc(err.message)}</li>`); }
+    }, 350);
+  });
+  sug().addEventListener('click', e => {
+    const b = e.target.closest('[data-sug]'); if (!b) return; const h = sugList[+b.dataset.sug], f = $('#evform');
+    f.hall.value = h.name; if (h.addr) f.addr.value = h.addr; if (h.phone) f.phone.value = h.phone;
+    sugSeq++; showSug(''); f.date.focus();
+  });
+  dlg('evdlg').addEventListener('cancel', e => { if (!sug().hidden) { e.preventDefault(); sugSeq++; showSug(''); } });   // Esc: 결과 목록만 닫기
+  $('#evform').hall.addEventListener('blur', () => setTimeout(() => { if (!sug().contains(document.activeElement)) { sugSeq++; showSug(''); } }, 150));
+  function openEv() { const f = $('#evform'); for (const k of ['hall', 'addr', 'date', 'time', 'guests', 'phone']) f[k].value = S.ev[k] ?? ''; sugSeq++; showSug(''); dlg('evdlg').showModal(); }
   $('#evCancel').onclick = () => close('evdlg');
   $('#evform').onsubmit = e => {
     e.preventDefault(); const f = $('#evform');
@@ -284,6 +323,17 @@
   };
   $('#wsRestore').onclick = () => { S.removed = []; save(); render(); msg('지운 기본 항목을 되돌렸어요.'); };
   $('#wsUncheck').onclick = () => { if (confirm('체크 표시를 모두 해제할까요?')) { S.done = {}; save(); render(); msg('체크를 모두 해제했어요.'); } };
+  $('#wsKeySave').onclick = async () => {
+    const v = $('#wsKey').value.trim(), m = $('#wsKeyMsg'), btn = $('#wsKeySave'), set = (t, err) => { m.textContent = t; m.className = 's' + (err ? ' err' : ''); };
+    try { v ? localStorage.setItem(KKEY, v) : localStorage.removeItem(KKEY); } catch {}
+    if (!v) return set('키를 지웠어요. 무료 OpenStreetMap 검색을 써요.');
+    btn.disabled = true; set('키를 확인하는 중…');
+    try { const r = await fetch('https://dapi.kakao.com/v2/local/search/keyword.json?size=1&query=' + encodeURIComponent('웨딩홀'), { headers: { Authorization: 'KakaoAK ' + v } });
+      set(r.ok ? '연결됐어요. 이제 예식장 이름 검색에 카카오를 써요.' : r.status === 401 || r.status === 403 ? '키가 거부됐어요. REST API 키인지, 카카오맵 사용 설정이 켜져 있는지 확인해 주세요.' : `키를 저장했어요. 지금은 확인하지 못했어요(${r.status}).`, !r.ok && (r.status === 401 || r.status === 403)); }
+    catch { set('키를 저장했어요. 네트워크 문제로 확인은 못 했어요.'); }
+    btn.disabled = false;
+  };
+  $('#wtSet').addEventListener('click', () => { $('#wsKey').value = kakaoKey(); $('#wsKeyMsg').textContent = ''; });
   $('#wsReset').onclick = () => { if (confirm('예식 정보·체크·예산 등 모든 데이터를 지울까요? 되돌릴 수 없어요.')) { S = blank(); save(); render(); close('wsheet'); } };
 
   render();
