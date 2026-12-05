@@ -1,0 +1,290 @@
+/* 결혼 준비 앱 — 홈(준비율·예식 정보) · 체크리스트 · 예산. 데이터는 이 폰의 브라우저(localStorage)에만 저장된다.
+   기본 항목은 plan-data.js, 화면 모양은 app.css(미니멀). */
+(function () {
+  const KEY = 'wedding-plan-v2', OLD = 'wedding-roadmap-v1', DAY = 864e5, GOAL = window.PLAN_GOAL_DAYS;
+  const CATS = window.PLAN_CATS, BASE = window.PLAN_ITEMS, GROUPS = window.COST_GROUPS;
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+  /* ───────── 데이터 ───────── */
+  const blank = () => ({
+    ev: { hall: '', addr: '', phone: '', date: '', time: '', guests: '', meal: '', rental: '', vat: false, rentalPaid: false, mealPaid: false },
+    budget: 0, done: {}, edit: {}, removed: [], custom: [], backedUp: 0,
+    costs: window.COST_DEFAULTS.map((c, i) => ({ id: 'k' + i, g: c.g, label: c.label, amount: '', paid: false, memo: '' }))
+  });
+  function load() {
+    const s = blank();
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (v && typeof v === 'object') { Object.assign(s, v); s.ev = Object.assign(blank().ev, v.ev); return s; }
+      const o = JSON.parse(localStorage.getItem(OLD));                      // 이전 버전의 예식 날짜·예산만 이어 받는다
+      if (o && /^\d{4}-\d{2}-\d{2}$/.test(o.date || '')) s.ev.date = o.date;
+      if (o && +o.budget > 0) s.budget = +o.budget;
+    } catch {}
+    return s;
+  }
+  let S = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('저장 공간이 부족하거나 막혀 있어요'); } };
+
+  /* ───────── 날짜 · 금액 ───────── */
+  const today0 = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+  const parse = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const diff = (a, b) => Math.round((a - b) / DAY);
+  const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+  const full = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}(${WD[d.getDay()]})`;
+  const won = n => { n = Math.round(+n || 0); return Math.abs(n) >= 10000 ? (n / 10000).toFixed(n % 10000 ? 1 : 0) + '억원' : n.toLocaleString() + '만원'; };
+  const wedding = () => parse(S.ev.date);
+
+  /* ───────── 체크리스트 계산 ───────── */
+  const items = () => BASE.filter(i => !S.removed.includes(i.id)).map(i => ({ ...i, ...(S.edit[i.id] || {}) }))
+    .concat(S.custom.map(c => ({ ...c })));
+  const cat = id => CATS.find(c => c.id === id) || CATS[0];
+  const isDone = i => !!S.done[i.id];
+  const counted = () => items().filter(i => cat(i.c).counted);
+  const due = i => { const w = wedding(); return w && i.d != null && i.d !== '' ? addDays(w, -i.d) : null; };
+  const late = i => { const d = due(i); return !!d && !isDone(i) && d < today0(); };
+  function progress() {
+    const L = counted(), done = L.filter(isDone).length;
+    return { total: L.length, done, pct: L.length ? Math.round(done / L.length * 100) : 0, late: L.filter(late).length };
+  }
+  function goalText(p) {
+    const w = wedding(); if (!w) return '예식 날짜를 입력하면 목표일과 속도를 알려 드려요.';
+    const goal = addDays(w, -GOAL), left = diff(goal, today0()), rest = p.total - p.done, gd = full(goal);
+    if (!rest) return `목표 달성! 예식 ${GOAL}일 전(${gd})까지 모든 준비를 마쳤어요.`;
+    if (left < 0) return `목표일(${gd})이 ${-left}일 지났어요 · 남은 ${rest}개를 서둘러 정리해요.`;
+    if (left === 0) return `오늘이 목표일이에요 · 남은 ${rest}개`;
+    const pace = left >= 7 ? `주 ${Math.ceil(rest / (left / 7))}개씩` : `하루 ${Math.ceil(rest / left)}개씩`;
+    return `목표: 예식 ${GOAL}일 전(${gd})까지 100% · ${left}일 남음 · ${pace} 하면 달성`;
+  }
+  const dueLabel = i => {
+    const d = due(i);
+    if (i.d == null || i.d === '') return '';
+    return d ? `${late(i) ? '<em class="late">지남</em> ' : ''}${md(d)} · D-${i.d}` : `D-${i.d}`;
+  };
+
+  /* ───────── 비용 계산 (단위: 만원) ───────── */
+  function calc() {
+    const e = S.ev, g = +e.guests || 0, meal = (+e.meal || 0) * g, rent = +e.rental || 0, k = 1 + (e.vat ? .1 : 0);
+    const sv = S.costs.filter(c => c.g === 'hall'), sum = (L, f = () => true) => L.filter(f).reduce((n, c) => n + (+c.amount || 0), 0);
+    const got = L => L.reduce((n, c) => n + (c.paid ? (+c.amount || 0) : Math.min(+c.paidAmt || 0, +c.amount || 0)), 0);   // 결제 완료 체크 또는 일부 선납(계약금 등)
+    const hall = Math.round((rent + meal + sum(sv)) * k), hallPaid = Math.min(hall, Math.round(((e.rentalPaid ? rent : 0) + (e.mealPaid ? meal : 0) + got(sv)) * k) + (+e.hallDep || 0));   // hallDep: 계약금 선납(식대에서 차감)
+    const sdm = sum(S.costs.filter(c => c.g === 'sdm')), sdmPaid = got(S.costs.filter(c => c.g === 'sdm'));
+    const etc = sum(S.costs.filter(c => c.g === 'etc')), etcPaid = got(S.costs.filter(c => c.g === 'etc'));
+    const total = hall + sdm + etc, paid = hallPaid + sdmPaid + etcPaid;
+    return { meal, hall, sdm, etc, total, paid, unpaid: total - paid, left: (+S.budget || 0) - total, by: { hall, sdm, etc } };
+  }
+
+  /* ───────── 화면 ───────── */
+  const mapUrl = e => 'https://map.naver.com/p/search/' + encodeURIComponent(e.addr || e.hall);
+  const row = i => `<li class="it${isDone(i) ? ' on' : ''}"><label class="ck"><input type="checkbox" data-act="tg" data-id="${esc(i.id)}"${isDone(i) ? ' checked' : ''} aria-label="${esc(i.t)} 완료"></label>
+    <button type="button" class="tt" data-act="ed" data-id="${esc(i.id)}">${esc(i.t)}${(i.note ?? i.n) ? `<small>${esc(i.note ?? i.n)}</small>` : ''}</button><span class="due">${dueLabel(i)}</span></li>`;
+  const byDue = (a, b) => isDone(a) - isDone(b) || (b.d ?? -1) - (a.d ?? -1);
+
+  function homeView() {
+    const e = S.ev, w = wedding(), p = progress(), c = calc();
+    const dd = w ? diff(w, today0()) : null, ddt = dd == null ? '-' : dd > 0 ? `D-${dd}` : dd === 0 ? 'D-Day' : `D+${-dd}`;
+    const next = counted().filter(i => !isDone(i)).sort(byDue).slice(0, 5);
+    const backup = (e.date || e.hall || Object.keys(S.done).length) && (!S.backedUp || Date.now() - S.backedUp > 14 * DAY)
+      ? `<p class="nudge">${S.backedUp ? `마지막 백업이 ${Math.floor((Date.now() - S.backedUp) / DAY)}일 전이에요.` : '아직 백업한 적이 없어요.'} 데이터는 이 폰에만 저장돼요. <button type="button" class="lk" data-act="backup">지금 백업</button></p>` : '';
+    return `
+    <section class="card hero" aria-label="결혼 준비 현황">
+      <p class="k">예식까지</p>
+      <p class="dday">${ddt}</p>
+      <p class="s">${w ? `${full(w)}${e.time ? ' ' + esc(e.time) : ''}` : '예식 날짜를 입력해 주세요'}${e.hall ? ' · ' + esc(e.hall) : ''}</p>
+      <div class="pct"><b id="pct">${p.pct}%</b><span>결혼 준비 · ${p.done}/${p.total} 완료${p.late ? ` · 기한 지난 ${p.late}개` : ''}</span></div>
+      <div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.pct}%"></i></div>
+      <p class="s">${goalText(p)}</p>
+    </section>
+    ${backup}
+    <section class="card"><h2>예식 정보 <button type="button" class="lk" data-act="ev">${e.hall || e.date ? '수정' : '입력'}</button></h2>
+      ${e.hall || e.addr || e.date ? `<dl class="kv"><dt>예식장</dt><dd>${esc(e.hall) || '-'}</dd><dt>위치</dt><dd>${e.addr || e.hall ? `<a href="${esc(mapUrl(e))}" target="_blank" rel="noopener">${esc(e.addr) || '지도에서 찾기'}</a>` : '-'}</dd>
+        <dt>일시</dt><dd>${w ? full(w) + (e.time ? ' ' + esc(e.time) : '') : '-'}</dd><dt>보증인원</dt><dd>${e.guests ? esc(e.guests) + '명' : '-'}</dd>${e.phone ? `<dt>연락처</dt><dd><a href="tel:${esc(String(e.phone).replace(/[^\d+]/g, ''))}">${esc(e.phone)}</a></dd>` : ''}</dl>`
+        : '<p class="s">확정한 예식장 이름 · 위치 · 날짜를 입력하면 기한과 목표일이 자동으로 계산돼요.</p>'}
+    </section>
+    <section class="card"><h2>지금 할 일 <a class="lk" href="#plan">전체 보기</a></h2>
+      ${next.length ? `<ul class="list">${next.map(row).join('')}</ul>` : '<p class="s">남은 항목이 없어요. 준비 완료!</p>'}
+    </section>
+    <section class="card"><h2>예산 <a class="lk" href="#budget">자세히</a></h2>
+      <dl class="kv"><dt>총 예산</dt><dd>${S.budget ? won(S.budget) : '<a href="#budget">입력하기</a>'}</dd><dt>예상 지출</dt><dd>${won(c.total)}</dd>
+      <dt>남은 예산</dt><dd class="${S.budget && c.left < 0 ? 'late' : ''}">${S.budget ? won(c.left) : '-'}</dd><dt>결제 완료</dt><dd>${won(c.paid)} · 남은 결제 ${won(c.unpaid)}</dd></dl>
+    </section>`;
+  }
+
+  let filter = 'all';
+  function planView() {
+    const p = progress(), all = items();
+    const pass = i => filter === 'todo' ? !isDone(i) : filter === 'late' ? late(i) : filter === 'done' ? isDone(i) : true;
+    const secs = CATS.map(ct => {
+      const L = all.filter(i => i.c === ct.id), shown = L.filter(pass).sort(byDue);
+      return `<section class="card"><h2>${esc(ct.t)} <small>${L.filter(isDone).length}/${L.length}</small><button type="button" class="lk" data-act="add" data-c="${ct.id}">+ 항목</button></h2>
+        ${shown.length ? `<ul class="list">${shown.map(row).join('')}</ul>` : `<p class="s">${L.length ? (filter === 'all' ? '' : '해당하는 항목이 없어요.') : '항목이 없어요.'}</p>`}</section>`;
+    }).join('');
+    return `<p class="pct inline"><b>${p.pct}%</b><span>준비 ${p.done}/${p.total} · ${goalText(p)}</span></p>
+      <div class="chips" role="group" aria-label="보기">${[['all', '전체'], ['todo', '남은 것'], ['late', `기한 지남 ${p.late}`], ['done', '완료']].map(([k, t]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-act="flt" data-k="${k}">${t}</button>`).join('')}</div>${secs}
+      <button type="button" class="btn wide" data-act="add" data-c="hall">+ 내 항목 추가</button>`;
+  }
+
+  const num = (id, k, v, ph = '') => `<input class="n" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" data-id="${id}" value="${esc(v)}" placeholder="${ph}" aria-label="${k === 'amount' ? '금액(만원)' : ph}">`;
+  function budgetView() {
+    const e = S.ev, c = calc();
+    const crow = r => `<div class="crow"><label class="ck"><input type="checkbox" data-k="paid" data-id="${r.id}"${r.paid ? ' checked' : ''} aria-label="결제 완료"></label>
+      <input class="l" data-k="label" data-id="${r.id}" value="${esc(r.label)}" placeholder="항목" aria-label="항목 이름">${num(r.id, 'amount', r.amount, '만원')}
+      <button type="button" class="x" data-act="rm" data-id="${r.id}" aria-label="삭제">×</button>
+      <div class="m2"><input class="m" data-k="memo" data-id="${r.id}" value="${esc(r.memo)}" placeholder="업체 · 메모" aria-label="메모">${num(r.id, 'paidAmt', r.paidAmt ?? '', '선납')}</div></div>`;
+    const group = g => `<section class="card"><h2>${g.t} <b id="sum-${g.id}">${won(c.by[g.id])}</b></h2>${g.id === 'hall' ? `
+      <div class="crow"><label class="ck"><input type="checkbox" data-ev="rentalPaid"${e.rentalPaid ? ' checked' : ''} aria-label="대관료 결제 완료"></label><span class="l">대관료</span>
+        <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="rental" value="${esc(e.rental)}" placeholder="만원" aria-label="대관료(만원)"></div>
+      <div class="crow meal"><label class="ck"><input type="checkbox" data-ev="mealPaid"${e.mealPaid ? ' checked' : ''} aria-label="식대 결제 완료"></label><span class="l">식대 <small>1인 × 보증인원</small></span>
+        <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="meal" value="${esc(e.meal)}" placeholder="1인 만원" aria-label="식대 1인(만원)"><span class="x"></span>
+        <span class="m">× <input class="g" type="number" inputmode="numeric" min="0" data-ev="guests" value="${esc(e.guests)}" placeholder="보증인원" aria-label="보증인원(명)">명 = <b id="mealsum">${won(c.meal)}</b></span></div>
+      <div class="crow dep"><span class="ck"></span><span class="l">계약금 선납 <small>식대에서 차감</small></span>
+        <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="hallDep" value="${esc(e.hallDep ?? '')}" placeholder="만원" aria-label="예식장 계약금 선납(만원)"></div>
+      <p class="s">기타 서비스</p>` : ''}
+      ${S.costs.filter(r => r.g === g.id).map(crow).join('')}
+      ${g.id === 'hall' ? `<label class="chk"><input type="checkbox" data-ev="vat"${e.vat ? ' checked' : ''}> 부가세 10% 별도 (예식장 합계에 더해 계산)</label>` : ''}
+      <button type="button" class="btn" data-act="addc" data-g="${g.id}">+ 항목 추가</button></section>`;
+    return `<section class="card"><h2>총 예산</h2>
+      <div class="crow tot"><span class="l">총 예산</span>${num('', 'budget', S.budget || '', '만원')}</div>
+      <dl class="kv"><dt>예상 지출</dt><dd id="s-total">${won(c.total)}</dd><dt>남은 예산</dt><dd id="s-left">${S.budget ? won(c.left) : '-'}</dd>
+        <dt>결제 완료</dt><dd id="s-paid">${won(c.paid)}</dd><dt>남은 결제</dt><dd id="s-unpaid">${won(c.unpaid)}</dd></dl>
+      <div class="bar"><i id="s-bar" style="width:${S.budget ? Math.min(100, Math.round(c.total / S.budget * 100)) : 0}%"></i></div>
+      <p class="s">체크(□)는 결제 완료, 오른쪽 아래 “선납”은 계약금처럼 일부만 낸 금액이에요. 단위는 만원이고, 모르는 항목은 비워 두세요.</p></section>${GROUPS.map(group).join('')}`;
+  }
+  function updateSums() {
+    const c = calc(), set = (id, t) => { const el = $('#' + id); if (el) el.textContent = t; };
+    GROUPS.forEach(g => set('sum-' + g.id, won(c.by[g.id]))); set('mealsum', won(c.meal));
+    set('s-total', won(c.total)); set('s-left', S.budget ? won(c.left) : '-'); set('s-paid', won(c.paid)); set('s-unpaid', won(c.unpaid));
+    const bar = $('#s-bar'); if (bar) bar.style.width = (S.budget ? Math.min(100, Math.round(c.total / S.budget * 100)) : 0) + '%';
+    $('#s-left')?.classList.toggle('late', !!S.budget && c.left < 0);
+  }
+
+  /* ───────── 틀 · 이동 ───────── */
+  const TABS = [['home', '홈', '<path d="m3 11 9-8 9 8v10H3z"/><path d="M9 21v-7h6v7"/>'], ['plan', '체크리스트', '<path d="m4 6 2 2 3-3M4 14l2 2 3-3M12 7h8M12 15h8"/>'],
+    ['budget', '예산', '<rect x="3" y="6" width="18" height="13"/><path d="M3 10h18M7 15h3"/>']];
+  const gear = '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>';
+  const svg = d => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  document.body.insertAdjacentHTML('beforeend', `
+<main class="wrap"><header><h1 id="ttl">결혼 준비</h1></header><div id="view"></div></main>
+<nav class="wtab" aria-label="주 메뉴"><div class="in">${TABS.map(([k, t, d]) => `<a class="wt" data-tab="${k}" href="#${k}"><span class="ind">${svg(d)}</span><span>${t}</span></a>`).join('')}
+  <button type="button" class="wt" id="wtSet" aria-haspopup="dialog"><span class="ind">${svg(gear)}</span><span>설정</span></button></div></nav>
+<dialog id="evdlg" aria-labelledby="evh"><form id="evform" class="edit" method="dialog"><h2 id="evh">예식 정보</h2>
+  <label>확정한 예식장 이름<input name="hall" maxlength="60" autocomplete="off"></label>
+  <label>위치 (주소)<input name="addr" maxlength="200" autocomplete="off"></label>
+  <div class="row2"><label>예식 날짜<input name="date" type="date" required></label><label>시간<input name="time" type="time"></label></div>
+  <div class="row2"><label>보증인원 (명)<input name="guests" type="number" inputmode="numeric" min="0"></label><label>예식장 연락처<input name="phone" type="tel" inputmode="tel" maxlength="30"></label></div>
+  <div class="foot"><button type="button" class="btn" id="evCancel">취소</button><button type="submit" class="btn primary">저장</button></div></form></dialog>
+<dialog id="itdlg" aria-labelledby="ith"><form id="itform" class="edit" method="dialog"><h2 id="ith">항목</h2>
+  <label>묶음<select name="c">${CATS.map(c => `<option value="${c.id}">${esc(c.t)}</option>`).join('')}</select></label>
+  <label>할 일<input name="t" required maxlength="80" autocomplete="off"></label>
+  <label>예식 며칠 전까지 <small>비우면 기한 없음</small><input name="d" type="number" inputmode="numeric" min="0" max="999"></label>
+  <label>메모<textarea name="note" rows="2" maxlength="200"></textarea></label>
+  <div class="foot"><button type="button" class="btn" id="itDel">삭제</button><button type="button" class="btn" id="itCancel">취소</button><button type="submit" class="btn primary">저장</button></div></form></dialog>
+<dialog id="wsheet" aria-labelledby="wsh"><div class="ws"><h2 id="wsh">설정</h2>
+  <section><h3>백업</h3><p class="s">데이터는 이 폰의 브라우저에만 저장돼요. 정기적으로 파일로 백업해 두세요.</p>
+    <div class="row"><button type="button" class="btn" id="wsExport">내보내기</button><label class="btn">가져오기<input type="file" id="wsImport" accept="application/json" hidden></label></div><p class="s" id="wsMsg" aria-live="polite"></p></section>
+  <section><h3>체크리스트</h3><p class="s">지운 기본 항목을 되돌리거나, 체크 표시만 모두 해제할 수 있어요.</p>
+    <div class="row"><button type="button" class="btn" id="wsRestore">지운 기본 항목 복원</button><button type="button" class="btn" id="wsUncheck">체크 모두 해제</button></div></section>
+  <section><h3>초기화</h3><button type="button" class="btn" id="wsReset">모든 데이터 지우기</button></section>
+  <div class="foot"><button type="button" class="btn primary" id="wsClose">닫기</button></div></div></dialog>
+<div class="toast" id="toast" hidden></div>`);
+
+  let tab = 'home', toastT;
+  function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+  function render() {
+    tab = ['home', 'plan', 'budget'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+    $('#view').innerHTML = { home: homeView, plan: planView, budget: budgetView }[tab]();
+    $('#ttl').textContent = { home: '결혼 준비', plan: '체크리스트', budget: '예산' }[tab];
+    document.querySelectorAll('.wt[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  }
+  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+  /* ───────── 입력창 ───────── */
+  const dlg = id => $('#' + id);
+  const close = id => dlg(id).close();
+  function openEv() { const f = $('#evform'); for (const k of ['hall', 'addr', 'date', 'time', 'guests', 'phone']) f[k].value = S.ev[k] ?? ''; dlg('evdlg').showModal(); }
+  $('#evCancel').onclick = () => close('evdlg');
+  $('#evform').onsubmit = e => {
+    e.preventDefault(); const f = $('#evform');
+    for (const k of ['hall', 'addr', 'date', 'time', 'phone']) S.ev[k] = f[k].value.trim();
+    S.ev.guests = f.guests.value === '' ? '' : Math.max(0, Math.round(+f.guests.value));
+    save(); close('evdlg'); render();
+  };
+  let editing = null;   // 항목 id (없으면 새 항목)
+  function openItem(id, c) {
+    editing = id; const f = $('#itform'), i = id ? items().find(x => x.id === id) : null;
+    $('#ith').textContent = i ? '항목 수정' : '항목 추가';
+    f.c.value = i ? i.c : c || 'hall'; f.t.value = i ? i.t : ''; f.d.value = i ? (i.d ?? '') : 30; f.note.value = i ? (i.note ?? i.n ?? '') : '';
+    $('#itDel').hidden = !i; dlg('itdlg').showModal();
+  }
+  $('#itCancel').onclick = () => close('itdlg');
+  $('#itDel').onclick = () => {
+    if (!confirm('이 항목을 지울까요?')) return;
+    if (BASE.some(b => b.id === editing)) S.removed.push(editing); else S.custom = S.custom.filter(c => c.id !== editing);
+    delete S.done[editing]; save(); close('itdlg'); render();
+  };
+  $('#itform').onsubmit = e => {
+    e.preventDefault(); const f = $('#itform'), v = { c: f.c.value, t: f.t.value.trim(), d: f.d.value === '' ? null : Math.round(+f.d.value), note: f.note.value.trim() };
+    if (!v.t) return;
+    if (!editing) S.custom.push({ id: 'c' + Date.now().toString(36), ...v });
+    else if (BASE.some(b => b.id === editing)) S.edit[editing] = v;
+    else Object.assign(S.custom.find(c => c.id === editing), v);
+    save(); close('itdlg'); render();
+  };
+
+  /* ───────── 화면 안 동작 (이벤트 위임) ───────── */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-act]'); if (!t) return;
+    const a = t.dataset.act, id = t.dataset.id;
+    if (a === 'ed') openItem(id); else if (a === 'add') openItem(null, t.dataset.c); else if (a === 'ev') openEv();
+    else if (a === 'flt') { filter = t.dataset.k; render(); }
+    else if (a === 'backup') exportData();
+    else if (a === 'addc') { S.costs.push({ id: 'k' + Date.now().toString(36), g: t.dataset.g, label: '', amount: '', paid: false, memo: '' }); save(); render(); const L = document.querySelectorAll('.crow .l[data-k=label]'); L[L.length - 1]?.focus(); }
+    else if (a === 'rm') { const r = S.costs.find(c => c.id === id); if (r && confirm(`“${r.label || '이 항목'}”을(를) 지울까요?`)) { S.costs = S.costs.filter(c => c !== r); save(); render(); } }
+  });
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.act === 'tg') {
+      if (t.checked) S.done[t.dataset.id] = Date.now(); else delete S.done[t.dataset.id];
+      save(); const y = scrollY; render(); scrollTo(0, y);
+      if (progress().pct === 100) toast('목표 달성! 모든 준비를 마쳤어요.');
+    } else if (t.dataset.k === 'paid') { S.costs.find(c => c.id === t.dataset.id).paid = t.checked; save(); updateSums(); }
+    else if (t.dataset.ev && t.type === 'checkbox') { S.ev[t.dataset.ev] = t.checked; save(); updateSums(); }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target, k = t.dataset.k, ev = t.dataset.ev;
+    if (ev && t.type !== 'checkbox') { S.ev[ev] = t.value; save(); updateSums(); }
+    else if (k === 'budget') { S.budget = +t.value || 0; save(); updateSums(); }
+    else if (k && t.dataset.id) { const r = S.costs.find(c => c.id === t.dataset.id); if (r && k !== 'paid') { r[k] = t.value; save(); if (k === 'amount' || k === 'paidAmt') updateSums(); } }
+  });
+
+  /* ───────── 설정 · 백업 ───────── */
+  const msg = (t, err) => { const m = $('#wsMsg'); m.textContent = t; m.className = 's' + (err ? ' err' : ''); };
+  $('#wtSet').onclick = () => { msg(''); dlg('wsheet').showModal(); };
+  $('#wsClose').onclick = () => close('wsheet');
+  dlg('wsheet').addEventListener('click', e => { if (e.target === dlg('wsheet')) close('wsheet'); });
+  function exportData() {
+    S.backedUp = Date.now(); save();
+    const data = { app: 'wedding', version: 3, exportedAt: new Date().toISOString(), plan: S };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = 'wedding-backup.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000); msg('백업 파일을 저장했어요.'); toast('백업 파일을 저장했어요'); render();
+  }
+  $('#wsExport').onclick = exportData;
+  $('#wsImport').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text()); let next = null;
+      if (d && d.plan && typeof d.plan === 'object' && Array.isArray(d.plan.costs)) { next = Object.assign(blank(), d.plan); next.ev = Object.assign(blank().ev, d.plan.ev); }
+      else if (d && d.roadmap && /^\d{4}-\d{2}-\d{2}$/.test(d.roadmap.date || '')) { next = JSON.parse(JSON.stringify(S)); next.ev.date = d.roadmap.date; if (+d.roadmap.budget > 0) next.budget = +d.roadmap.budget; }   // 이전 버전 백업은 날짜·예산만
+      if (!next) throw 0;
+      if (!confirm('현재 기록을 백업 파일의 내용으로 바꿀까요?')) return;
+      S = next; save(); render(); msg('가져왔어요.');
+    } catch { msg('올바른 백업 파일이 아니에요.', true); }
+  };
+  $('#wsRestore').onclick = () => { S.removed = []; save(); render(); msg('지운 기본 항목을 되돌렸어요.'); };
+  $('#wsUncheck').onclick = () => { if (confirm('체크 표시를 모두 해제할까요?')) { S.done = {}; save(); render(); msg('체크를 모두 해제했어요.'); } };
+  $('#wsReset').onclick = () => { if (confirm('예식 정보·체크·예산 등 모든 데이터를 지울까요? 되돌릴 수 없어요.')) { S = blank(); save(); render(); close('wsheet'); } };
+
+  render();
+})();
