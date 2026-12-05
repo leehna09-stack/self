@@ -1,7 +1,7 @@
 {
   "name": "웨딩 앱",
   "short_name": "웨딩",
-  "description": "웨딩홀 가격·위치 비교와 결혼 준비 로드맵",
+  "description": "결혼 준비 체크리스트와 예산 정리",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./index.html",
@@ -17,7 +17,7 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "웨딩홀 비교", "short_name": "웨딩홀", "url": "./index.html", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "결혼 로드맵", "short_name": "로드맵", "url": "./roadmap.html", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "체크리스트", "short_name": "체크리스트", "url": "./index.html#plan", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "예산", "short_name": "예산", "url": "./index.html#budget", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
