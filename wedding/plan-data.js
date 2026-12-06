@@ -11,7 +11,7 @@ window.PLAN_CATS = [
   { id: 'home',   t: '신혼집 · 신혼여행',  counted: true },
   { id: 'invite', t: '청첩장 · 하객',      counted: true },
   { id: 'admin',  t: '서류 · 재정',        counted: true },
-  { id: 'final',  t: '마무리 · 당일 준비물 (준비율 미포함)', counted: false }
+  { id: 'final',  t: '마무리 · 당일 준비물', counted: false }
 ];
 
 window.PLAN_ITEMS = [

@@ -58,6 +58,11 @@
     const pace = left >= 7 ? `주 ${Math.ceil(rest / (left / 7))}개씩` : `하루 ${Math.ceil(rest / left)}개씩`;
     return `목표: 예식 ${GOAL}일 전(${gd})까지 100% · ${left}일 남음 · ${pace} 하면 달성`;
   }
+  function goalShort(p) {   // 체크리스트 탭용 짧은 한 줄
+    const w = wedding(); if (!w) return '예식 날짜를 입력하세요'; const left = diff(addDays(w, -GOAL), today0()), rest = p.total - p.done;
+    if (!rest) return '목표 달성!'; if (left < 0) return `목표일 ${-left}일 지남`; if (left === 0) return '오늘이 목표일';
+    return `목표까지 ${left}일 · ${left >= 7 ? `주 ${Math.ceil(rest / (left / 7))}개` : `하루 ${Math.ceil(rest / left)}개`}`;
+  }
   const dueLabel = i => {
     const d = due(i);
     if (i.d == null || i.d === '') return '';
@@ -129,10 +134,10 @@
     const pass = i => filter === 'todo' ? !isDone(i) : filter === 'late' ? late(i) : filter === 'done' ? isDone(i) : true;
     const secs = CATS.map(ct => {
       const L = all.filter(i => i.c === ct.id), shown = L.filter(pass).sort(byDue);
-      return `<section class="card"><h2>${esc(ct.t)} <small>${L.filter(isDone).length}/${L.length}</small><button type="button" class="lk" data-act="add" data-c="${ct.id}">+ 항목</button></h2>
+      return `<section class="card"><h2>${esc(ct.t)} <small>${L.filter(isDone).length}/${L.length}${ct.counted ? '' : ' · 준비율 제외'}</small><button type="button" class="lk" data-act="add" data-c="${ct.id}">+ 항목</button></h2>
         ${shown.length ? `<ul class="list">${shown.map(row).join('')}</ul>` : `<p class="s">${L.length ? (filter === 'all' ? '' : '해당하는 항목이 없어요.') : '항목이 없어요.'}</p>`}</section>`;
     }).join('');
-    return `<p class="pct inline"><b>${p.pct}%</b><span>준비 ${p.done}/${p.total} · ${goalText(p)}</span></p>
+    return `<p class="pct inline"><b>${p.pct}%</b><span>준비 ${p.done}/${p.total} · ${goalShort(p)}</span></p>
       <div class="chips" role="group" aria-label="보기">${[['all', '전체'], ['todo', '남은 것'], ['late', `기한 지남 ${p.late}`], ['done', '완료']].map(([k, t]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-act="flt" data-k="${k}">${t}</button>`).join('')}</div>${secs}
       <button type="button" class="btn wide" data-act="add" data-c="hall">+ 내 항목 추가</button>`;
   }
@@ -140,7 +145,8 @@
   const num = (id, k, v, ph = '') => `<input class="n" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" data-id="${id}" value="${esc(v)}" placeholder="${ph}" aria-label="${k === 'amount' ? '금액(만원)' : ph}">`;
   function budgetView() {
     const B = draft(), e = B.ev, c = calc(B);
-    const crow = (r, i, L) => `<div class="crow item"><div class="mv"><button type="button" data-act="mv" data-id="${r.id}" data-d="-1" aria-label="위로 이동"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-act="mv" data-id="${r.id}" data-d="1" aria-label="아래로 이동"${i === L.length - 1 ? ' disabled' : ''}>▼</button></div>
+    const grip = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+    const crow = r => `<div class="crow item"><button type="button" class="grab" data-drag="${r.id}" aria-label="순서 이동 (끌어서 옮기거나 위·아래 화살표 키)" title="끌어서 순서 바꾸기">${grip}</button>
       <label class="ck"><input type="checkbox" data-k="paid" data-id="${r.id}"${r.paid ? ' checked' : ''} aria-label="결제 완료"></label>
       <input class="l" data-k="label" data-id="${r.id}" value="${esc(r.label)}" placeholder="항목" aria-label="항목 이름">
       <button type="button" class="x" data-act="rm" data-id="${r.id}" aria-label="삭제">×</button>
@@ -151,13 +157,13 @@
       <p class="s"><button type="button" class="lk" data-act="ph" data-ref="g:${g.id}" data-t="${g.t}">견적서 · 계약서 · 영수증 사진${phLabel('g:' + g.id)}</button></p>${g.id === 'hall' ? `
       <div class="crow"><label class="ck"><input type="checkbox" data-ev="rentalPaid"${e.rentalPaid ? ' checked' : ''} aria-label="대관료 결제 완료"></label><span class="l">대관료</span>
         <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="rental" value="${esc(e.rental)}" placeholder="만원" aria-label="대관료(만원)"></div>
-      <div class="crow meal"><label class="ck"><input type="checkbox" data-ev="mealPaid"${e.mealPaid ? ' checked' : ''} aria-label="식대 결제 완료"></label><span class="l">식대 <small>1인 × 보증인원</small></span>
+      <div class="crow meal"><label class="ck"><input type="checkbox" data-ev="mealPaid"${e.mealPaid ? ' checked' : ''} aria-label="식대 결제 완료"></label><span class="l">식대</span>
         <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="meal" value="${esc(e.meal)}" placeholder="1인 만원" aria-label="식대 1인(만원)"><span class="x"></span>
         <span class="m">× <input class="g" type="number" inputmode="numeric" min="0" data-ev="guests" value="${esc(e.guests)}" placeholder="보증인원" aria-label="보증인원(명)">명 = <b id="mealsum">${won(c.meal)}</b></span></div>
-      <div class="crow dep"><span class="ck"></span><span class="l">계약금 선납 <small>식대에서 차감</small></span>
+      <div class="crow dep"><span class="ck"></span><span class="l">계약금 선납</span>
         <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="hallDep" value="${esc(e.hallDep ?? '')}" placeholder="만원" aria-label="예식장 계약금 선납(만원)"></div>
-      <p class="s">기타 서비스</p>` : ''}
-      ${B.costs.filter(r => r.g === g.id).map((r, i, L) => crow(r, i, L)).join('')}
+      <p class="s">계약금은 식대에서 차감돼요 · 아래는 기타 서비스</p>` : ''}
+      ${B.costs.filter(r => r.g === g.id).map(crow).join('')}
       ${g.id === 'hall' ? `<label class="chk"><input type="checkbox" data-ev="vat"${e.vat ? ' checked' : ''}> 부가세 10% 별도 (예식장 합계에 더해 계산)</label>` : ''}
       <button type="button" class="btn" data-act="addc" data-g="${g.id}">+ 항목 추가</button></section>`;
     return `<section class="card"><h2>총 예산</h2>
@@ -165,7 +171,7 @@
       <dl class="kv"><dt>예상 지출</dt><dd id="s-total">${won(c.total)}</dd><dt>남은 예산</dt><dd id="s-left" class="${B.budget && c.left < 0 ? 'late' : ''}">${B.budget ? won(c.left) : '-'}</dd>
         <dt>결제 완료</dt><dd id="s-paid">${won(c.paid)}</dd><dt>남은 결제</dt><dd id="s-unpaid">${won(c.unpaid)}</dd></dl>
       <div class="bar"><i id="s-bar" style="width:${B.budget ? Math.min(100, Math.round(c.total / B.budget * 100)) : 0}%"></i></div>
-      <p class="s">금액은 <b>1개(1인) 단가</b>이고 수량(인원)을 바꾸면 곱해서 합계에 반영돼요. 체크(□)는 결제 완료, “선납”은 계약금처럼 일부만 낸 금액이에요. ▲▼로 순서를 바꾸고, 고친 뒤에는 아래 <b>저장</b>을 눌러 주세요. 단위는 만원이에요.</p></section>${GROUPS.map(group).join('')}`;
+      <p class="s">금액은 <b>1개(1인) 단가</b>이고 수량(인원)을 바꾸면 곱해서 합계에 반영돼요. 체크(□)는 결제 완료, “선납”은 계약금처럼 일부만 낸 금액이에요. 왼쪽 ≡를 끌어서 순서를 바꾸고, 고친 뒤에는 아래 <b>저장</b>을 눌러 주세요. 단위는 만원이에요.</p></section>${GROUPS.map(group).join('')}`;
   }
   function updateSums() {
     const B = draft(), c = calc(B), set = (id, t) => { const el = $('#' + id); if (el) el.textContent = t; };
@@ -369,7 +375,6 @@
     else if (a === 'backup') exportData();
     else if (a === 'addc') { draft().costs.push({ id: 'k' + Date.now().toString(36), g: t.dataset.g, label: '', amount: '', qty: 1, paid: false, memo: '' }); render(); const L = [...document.querySelectorAll('input.l[data-k=label]')]; L[L.length - 1]?.focus(); }
     else if (a === 'qty') { const r = draft().costs.find(c => c.id === id); r.qty = Math.max(1, Math.round((+r.qty || 1) + +t.dataset.d)); t.parentElement.querySelector('input').value = r.qty; updateSums(); }
-    else if (a === 'mv') moveRow(id, +t.dataset.d);
     else if (a === 'rm') { const r = draft().costs.find(c => c.id === id); if (r && confirm(`“${r.label || '이 항목'}”을(를) 지울까요?${phN(r.id) ? ' 붙인 사진도 저장하면 함께 지워져요.' : ''}`)) { D.costs = D.costs.filter(c => c !== r); render(); } }
   });
   document.addEventListener('change', e => {
@@ -394,12 +399,41 @@
   $('#wsClose').onclick = () => close('wsheet');
   dlg('wsheet').addEventListener('click', e => { if (e.target === dlg('wsheet')) close('wsheet'); });
   const toData = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+  /* 비용 줄 순서: 왼쪽 손잡이를 끌어서 옮긴다 (손가락·마우스). 키보드는 손잡이에서 위·아래 화살표 */
+  let drag = null;
+  function dragTick() {
+    if (!drag) return;
+    const y = drag.y, M = 90; if (y < M) scrollBy(0, -Math.ceil((M - y) / 6)); else if (y > innerHeight - 150) scrollBy(0, Math.ceil((y - (innerHeight - 150)) / 6));   // 가장자리에서 자동 스크롤
+    drag.row.style.transform = `translateY(${y - drag.y0 + (scrollY - drag.s0)}px)`;
+    let over = null, pos = 'after';
+    for (const r of drag.rows) { if (r === drag.row) continue; const q = r.getBoundingClientRect(); if (y < q.top + q.height / 2) { over = r; pos = 'before'; break; } over = r; }
+    drag.rows.forEach(r => r.classList.remove('drop-before', 'drop-after')); drag.over = over; drag.pos = pos; if (over) over.classList.add('drop-' + pos);
+    drag.raf = requestAnimationFrame(dragTick);
+  }
+  document.addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-drag]'); if (!h || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault(); const row = h.closest('.crow.item'), rows = [...row.closest('.card').querySelectorAll('.crow.item')];
+    drag = { id: h.dataset.drag, row, rows, h, pid: e.pointerId, y: e.clientY, y0: e.clientY, s0: scrollY, over: null, pos: 'after' };
+    row.classList.add('dragging'); document.body.classList.add('dragging-rows'); try { h.setPointerCapture(e.pointerId); } catch {} dragTick();
+  });
+  document.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.pid) drag.y = e.clientY; });
+  const endDrag = (e, ok) => {
+    if (!drag || e.pointerId !== drag.pid) return; cancelAnimationFrame(drag.raf);
+    const { id, over, pos, row, rows } = drag; drag = null; document.body.classList.remove('dragging-rows');
+    rows.forEach(r => r.classList.remove('drop-before', 'drop-after')); row.classList.remove('dragging'); row.style.transform = '';
+    if (!ok || !over) return;
+    const L = draft().costs, from = L.findIndex(c => c.id === id), item = L[from], tid = over.querySelector('[data-drag]').dataset.drag;
+    L.splice(from, 1); let to = L.findIndex(c => c.id === tid); if (pos === 'after') to++; L.splice(to, 0, item);
+    const y = scrollY; render(); scrollTo(0, y); document.querySelector(`[data-drag="${id}"]`)?.focus(); syncSave();
+  };
+  document.addEventListener('pointerup', e => endDrag(e, true)); document.addEventListener('pointercancel', e => endDrag(e, false));
+  document.addEventListener('keydown', e => { const h = e.target.closest?.('[data-drag]'); if (h && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveRow(h.dataset.drag, e.key === 'ArrowUp' ? -1 : 1); } });
   function moveRow(id, d) {
     const L = draft().costs, i = L.findIndex(c => c.id === id), g = L[i].g; let j = i + d;
     while (j >= 0 && j < L.length && L[j].g !== g) j += d;
     if (j < 0 || j >= L.length) return;
     [L[i], L[j]] = [L[j], L[i]]; const y = scrollY; render(); scrollTo(0, y);
-    document.querySelector(`[data-act=mv][data-id="${id}"][data-d="${d}"]:not(:disabled)`)?.focus();
+    document.querySelector(`[data-drag="${id}"]`)?.focus();
   }
   async function exportData() {
     S.backedUp = Date.now(); save();
