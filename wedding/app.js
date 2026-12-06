@@ -10,7 +10,7 @@
   /* ───────── 데이터 ───────── */
   const blank = () => ({
     ev: { hall: '', addr: '', phone: '', date: '', time: '', guests: '', meal: '', rental: '', vat: false, rentalPaid: false, mealPaid: false },
-    budget: 0, done: {}, edit: {}, removed: [], custom: [], backedUp: 0,
+    budget: 0, done: {}, edit: {}, removed: [], custom: [], backedUp: 0, photos: {},   // photos: {사진id: {ref, ts}} — 사진 파일은 IndexedDB
     costs: window.COST_DEFAULTS.map((c, i) => ({ id: 'k' + i, g: c.g, label: c.label, amount: '', paid: false, memo: '' }))
   });
   function load() {
@@ -78,8 +78,10 @@
 
   /* ───────── 화면 ───────── */
   const mapUrl = e => 'https://map.naver.com/p/search/' + encodeURIComponent(e.addr || e.hall);
+  const phN = ref => Object.values(S.photos || {}).filter(p => p.ref === ref).length;
+  const phLabel = ref => { const n = phN(ref); return n ? ` (${n})` : ''; };
   const row = i => `<li class="it${isDone(i) ? ' on' : ''}"><label class="ck"><input type="checkbox" data-act="tg" data-id="${esc(i.id)}"${isDone(i) ? ' checked' : ''} aria-label="${esc(i.t)} 완료"></label>
-    <button type="button" class="tt" data-act="ed" data-id="${esc(i.id)}">${esc(i.t)}${(i.note ?? i.n) ? `<small>${esc(i.note ?? i.n)}</small>` : ''}</button><span class="due">${dueLabel(i)}</span></li>`;
+    <button type="button" class="tt" data-act="ed" data-id="${esc(i.id)}">${esc(i.t)}${(i.note ?? i.n) ? `<small>${esc(i.note ?? i.n)}</small>` : ''}</button><span class="due">${dueLabel(i)}${phN(i.id) ? (dueLabel(i) ? ' · ' : '') + '사진 ' + phN(i.id) : ''}</span></li>`;
   const byDue = (a, b) => isDone(a) - isDone(b) || (b.d ?? -1) - (a.d ?? -1);
 
   function homeView() {
@@ -102,6 +104,7 @@
       ${e.hall || e.addr || e.date ? `<dl class="kv"><dt>예식장</dt><dd>${esc(e.hall) || '-'}</dd><dt>위치</dt><dd>${e.addr || e.hall ? `<a href="${esc(mapUrl(e))}" target="_blank" rel="noopener">${esc(e.addr) || '지도에서 찾기'}</a>` : '-'}</dd>
         <dt>일시</dt><dd>${w ? full(w) + (e.time ? ' ' + esc(e.time) : '') : '-'}</dd><dt>보증인원</dt><dd>${e.guests ? esc(e.guests) + '명' : '-'}</dd>${e.phone ? `<dt>연락처</dt><dd><a href="tel:${esc(String(e.phone).replace(/[^\d+]/g, ''))}">${esc(e.phone)}</a></dd>` : ''}</dl>`
         : '<p class="s">확정한 예식장 이름 · 위치 · 날짜를 입력하면 기한과 목표일이 자동으로 계산돼요.</p>'}
+      <p class="s sp"><button type="button" class="lk" data-act="ph" data-ref="g:hall" data-t="예식장">견적서 · 계약서 사진${phLabel('g:hall')}</button></p>
     </section>
     <section class="card"><h2>지금 할 일 <a class="lk" href="#plan">전체 보기</a></h2>
       ${next.length ? `<ul class="list">${next.map(row).join('')}</ul>` : '<p class="s">남은 항목이 없어요. 준비 완료!</p>'}
@@ -132,8 +135,10 @@
     const crow = r => `<div class="crow"><label class="ck"><input type="checkbox" data-k="paid" data-id="${r.id}"${r.paid ? ' checked' : ''} aria-label="결제 완료"></label>
       <input class="l" data-k="label" data-id="${r.id}" value="${esc(r.label)}" placeholder="항목" aria-label="항목 이름">${num(r.id, 'amount', r.amount, '만원')}
       <button type="button" class="x" data-act="rm" data-id="${r.id}" aria-label="삭제">×</button>
-      <div class="m2"><input class="m" data-k="memo" data-id="${r.id}" value="${esc(r.memo)}" placeholder="업체 · 메모" aria-label="메모">${num(r.id, 'paidAmt', r.paidAmt ?? '', '선납')}</div></div>`;
-    const group = g => `<section class="card"><h2>${g.t} <b id="sum-${g.id}">${won(c.by[g.id])}</b></h2>${g.id === 'hall' ? `
+      <div class="m2"><input class="m" data-k="memo" data-id="${r.id}" value="${esc(r.memo)}" placeholder="업체 · 메모" aria-label="메모">${num(r.id, 'paidAmt', r.paidAmt ?? '', '선납')}
+        <button type="button" class="ph" data-act="ph" data-ref="${r.id}" data-t="${esc(r.label || '비용 항목')}" aria-label="영수증 · 견적서 사진">사진${phLabel(r.id)}</button></div></div>`;
+    const group = g => `<section class="card"><h2>${g.t} <b id="sum-${g.id}">${won(c.by[g.id])}</b></h2>
+      <p class="s"><button type="button" class="lk" data-act="ph" data-ref="g:${g.id}" data-t="${g.t}">견적서 · 계약서 · 영수증 사진${phLabel('g:' + g.id)}</button></p>${g.id === 'hall' ? `
       <div class="crow"><label class="ck"><input type="checkbox" data-ev="rentalPaid"${e.rentalPaid ? ' checked' : ''} aria-label="대관료 결제 완료"></label><span class="l">대관료</span>
         <input class="n" type="number" inputmode="decimal" min="0" step="any" data-ev="rental" value="${esc(e.rental)}" placeholder="만원" aria-label="대관료(만원)"></div>
       <div class="crow meal"><label class="ck"><input type="checkbox" data-ev="mealPaid"${e.mealPaid ? ' checked' : ''} aria-label="식대 결제 완료"></label><span class="l">식대 <small>1인 × 보증인원</small></span>
@@ -181,7 +186,15 @@
   <label>할 일<input name="t" required maxlength="80" autocomplete="off"></label>
   <label>예식 며칠 전까지 <small>비우면 기한 없음</small><input name="d" type="number" inputmode="numeric" min="0" max="999"></label>
   <label>메모<textarea name="note" rows="2" maxlength="200"></textarea></label>
+  <button type="button" class="btn" id="itPhoto" hidden>영수증 · 서류 사진</button>
   <div class="foot"><button type="button" class="btn" id="itDel">삭제</button><button type="button" class="btn" id="itCancel">취소</button><button type="submit" class="btn primary">저장</button></div></form></dialog>
+<dialog id="phdlg" aria-labelledby="phh"><div class="edit"><h2 id="phh">사진</h2>
+  <p class="s">영수증 · 견적서 · 계약서를 사진으로 보관해요. 사진은 이 폰에만 저장되고, 백업 파일에도 들어가요.</p>
+  <div class="thumbs" id="phgrid"></div><p class="s" id="phMsg" aria-live="polite"></p>
+  <div class="row"><button type="button" class="btn" id="phCam">카메라로 찍기</button><button type="button" class="btn" id="phPick">앨범에서 선택</button></div>
+  <input type="file" id="phF1" accept="image/*" capture="environment" hidden><input type="file" id="phF2" accept="image/*" multiple hidden>
+  <div class="foot"><button type="button" class="btn primary" id="phClose">닫기</button></div></div></dialog>
+<dialog id="lbdlg" aria-label="사진 크게 보기"><img id="lbimg" alt=""></dialog>
 <dialog id="wsheet" aria-labelledby="wsh"><div class="ws"><h2 id="wsh">설정</h2>
   <section><h3>백업</h3><p class="s">데이터는 이 폰의 브라우저에만 저장돼요. 정기적으로 파일로 백업해 두세요.</p>
     <div class="row"><button type="button" class="btn" id="wsExport">내보내기</button><label class="btn">가져오기<input type="file" id="wsImport" accept="application/json" hidden></label></div><p class="s" id="wsMsg" aria-live="polite"></p></section>
@@ -255,13 +268,13 @@
     editing = id; const f = $('#itform'), i = id ? items().find(x => x.id === id) : null;
     $('#ith').textContent = i ? '항목 수정' : '항목 추가';
     f.c.value = i ? i.c : c || 'hall'; f.t.value = i ? i.t : ''; f.d.value = i ? (i.d ?? '') : 30; f.note.value = i ? (i.note ?? i.n ?? '') : '';
-    $('#itDel').hidden = !i; dlg('itdlg').showModal();
+    $('#itDel').hidden = !i; $('#itPhoto').hidden = !i; if (i) $('#itPhoto').textContent = '영수증 · 서류 사진' + phLabel(i.id); dlg('itdlg').showModal();
   }
   $('#itCancel').onclick = () => close('itdlg');
   $('#itDel').onclick = () => {
     if (!confirm('이 항목을 지울까요?')) return;
     if (BASE.some(b => b.id === editing)) S.removed.push(editing); else S.custom = S.custom.filter(c => c.id !== editing);
-    delete S.done[editing]; save(); close('itdlg'); render();
+    delete S.done[editing]; dropPhotos(editing); save(); close('itdlg'); render();
   };
   $('#itform').onsubmit = e => {
     e.preventDefault(); const f = $('#itform'), v = { c: f.c.value, t: f.t.value.trim(), d: f.d.value === '' ? null : Math.round(+f.d.value), note: f.note.value.trim() };
@@ -272,15 +285,64 @@
     save(); close('itdlg'); render();
   };
 
+  /* ───────── 사진 보관 (영수증 · 견적서 · 계약서): 파일은 IndexedDB, 목록은 S.photos ───────── */
+  const idb = { db: null,
+    open() { return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('wedding-photos-v1', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+    async run(mode, fn) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('p', mode); let out; const q = fn(t.objectStore('p')); if (q) q.onsuccess = () => { out = q.result; }; t.oncomplete = () => ok(out); t.onerror = () => no(t.error); }); },
+    put(rec) { return this.run('readwrite', s => s.put(rec)); }, get(id) { return this.run('readonly', s => s.get(id)); }, del(id) { return this.run('readwrite', s => s.delete(id)); }, clear() { return this.run('readwrite', s => s.clear()); }
+  };
+  const dropPhotos = ref => { for (const [id, p] of Object.entries(S.photos)) if (p.ref === ref) { delete S.photos[id]; idb.del(id).catch(() => {}); } };
+  // 큰 사진은 긴 변 1600px JPEG로 줄여 저장 공간을 아낀다 (글씨가 읽히는 크기)
+  async function shrinkPhoto(file) {
+    let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { bmp = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); }); }
+    const w = bmp.width, h = bmp.height, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('toBlob'))), 'image/jpeg', .8));
+  }
+  let phRef = null, phUrls = [];
+  async function drawPhotos() {
+    phUrls.forEach(URL.revokeObjectURL); phUrls = [];
+    const ids = Object.entries(S.photos).filter(([, p]) => p.ref === phRef).sort((a, b) => a[1].ts - b[1].ts).map(([id]) => id), cells = [];
+    for (const id of ids) { try { const rec = await idb.get(id); if (!rec) continue; const u = URL.createObjectURL(rec.blob); phUrls.push(u);
+      cells.push(`<div class="th"><button type="button" data-v="${u}" aria-label="사진 크게 보기"><img src="${u}" alt="" loading="lazy"></button><button type="button" class="x" data-del="${id}" aria-label="사진 지우기">×</button></div>`); } catch {} }
+    $('#phgrid').innerHTML = cells.join('') || '<p class="s">아직 사진이 없어요.</p>';
+  }
+  function openPhotos(ref, title) {
+    phRef = ref; $('#phh').textContent = `사진 · ${title}`; $('#phMsg').textContent = '';
+    if (!window.indexedDB) { $('#phMsg').textContent = '이 브라우저에서는 사진을 저장할 수 없어요.'; }
+    drawPhotos(); dlg('phdlg').showModal();
+  }
+  async function addPhotos(files) {
+    const m = $('#phMsg'); let n = 0, bad = 0;
+    for (const f of files) {
+      if (!/^image\//.test(f.type)) { bad++; continue; }
+      try { m.textContent = `사진 저장 중… (${n + 1}/${files.length})`; const blob = await shrinkPhoto(f), id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await idb.put({ id, ref: phRef, ts: Date.now(), blob }); S.photos[id] = { ref: phRef, ts: Date.now() }; n++; save(); }
+      catch { bad++; }
+    }
+    m.textContent = bad ? `${n}장 저장, ${bad}장은 저장하지 못했어요.` : `${n}장 저장했어요.`; drawPhotos();
+  }
+  $('#phCam').onclick = () => $('#phF1').click(); $('#phPick').onclick = () => $('#phF2').click();
+  for (const id of ['#phF1', '#phF2']) $(id).onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) addPhotos(fs); };
+  $('#phgrid').addEventListener('click', async e => {
+    const v = e.target.closest('[data-v]'), d = e.target.closest('[data-del]');
+    if (v) { $('#lbimg').src = v.dataset.v; dlg('lbdlg').showModal(); }
+    else if (d && confirm('이 사진을 지울까요?')) { const id = d.dataset.del; delete S.photos[id]; save(); try { await idb.del(id); } catch {} drawPhotos(); }
+  });
+  dlg('lbdlg').addEventListener('click', () => close('lbdlg'));
+  $('#phClose').onclick = () => close('phdlg');
+  dlg('phdlg').addEventListener('close', () => { phUrls.forEach(URL.revokeObjectURL); phUrls = []; const ip = $('#itPhoto'); if (ip && !ip.hidden && editing) ip.textContent = '영수증 · 서류 사진' + phLabel(editing); render(); });
+  $('#itPhoto').onclick = () => { const i = items().find(x => x.id === editing); if (i) openPhotos(editing, i.t); };
+
   /* ───────── 화면 안 동작 (이벤트 위임) ───────── */
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-act]'); if (!t) return;
     const a = t.dataset.act, id = t.dataset.id;
-    if (a === 'ed') openItem(id); else if (a === 'add') openItem(null, t.dataset.c); else if (a === 'ev') openEv();
+    if (a === 'ed') openItem(id); else if (a === 'add') openItem(null, t.dataset.c); else if (a === 'ev') openEv(); else if (a === 'ph') openPhotos(t.dataset.ref, t.dataset.t);
     else if (a === 'flt') { filter = t.dataset.k; render(); }
     else if (a === 'backup') exportData();
     else if (a === 'addc') { S.costs.push({ id: 'k' + Date.now().toString(36), g: t.dataset.g, label: '', amount: '', paid: false, memo: '' }); save(); render(); const L = document.querySelectorAll('.crow .l[data-k=label]'); L[L.length - 1]?.focus(); }
-    else if (a === 'rm') { const r = S.costs.find(c => c.id === id); if (r && confirm(`“${r.label || '이 항목'}”을(를) 지울까요?`)) { S.costs = S.costs.filter(c => c !== r); save(); render(); } }
+    else if (a === 'rm') { const r = S.costs.find(c => c.id === id); if (r && confirm(`“${r.label || '이 항목'}”을(를) 지울까요?${phN(r.id) ? ' 붙인 사진도 함께 지워져요.' : ''}`)) { S.costs = S.costs.filter(c => c !== r); dropPhotos(r.id); save(); render(); } }
   });
   document.addEventListener('change', e => {
     const t = e.target;
@@ -303,9 +365,11 @@
   $('#wtSet').onclick = () => { msg(''); dlg('wsheet').showModal(); };
   $('#wsClose').onclick = () => close('wsheet');
   dlg('wsheet').addEventListener('click', e => { if (e.target === dlg('wsheet')) close('wsheet'); });
-  function exportData() {
+  const toData = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+  async function exportData() {
     S.backedUp = Date.now(); save();
-    const data = { app: 'wedding', version: 3, exportedAt: new Date().toISOString(), plan: S };
+    const photos = []; for (const [id, p] of Object.entries(S.photos)) { try { const rec = await idb.get(id); if (rec) photos.push({ id, ref: p.ref, ts: p.ts, data: await toData(rec.blob) }); } catch {} }
+    const data = { app: 'wedding', version: 3, exportedAt: new Date().toISOString(), plan: S, photos };
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = 'wedding-backup.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000); msg('백업 파일을 저장했어요.'); toast('백업 파일을 저장했어요'); render();
   }
@@ -318,7 +382,10 @@
       else if (d && d.roadmap && /^\d{4}-\d{2}-\d{2}$/.test(d.roadmap.date || '')) { next = JSON.parse(JSON.stringify(S)); next.ev.date = d.roadmap.date; if (+d.roadmap.budget > 0) next.budget = +d.roadmap.budget; }   // 이전 버전 백업은 날짜·예산만
       if (!next) throw 0;
       if (!confirm('현재 기록을 백업 파일의 내용으로 바꿀까요?')) return;
-      S = next; save(); render(); msg('가져왔어요.');
+      const ph = Array.isArray(d.photos) ? d.photos.filter(x => x && x.id && typeof x.data === 'string' && x.data.startsWith('data:image/')) : [];
+      if (ph.length || Object.keys(S.photos).length) { try { await idb.clear(); } catch {} }
+      next.photos = {}; for (const x of ph) { try { await idb.put({ id: x.id, ref: x.ref, ts: x.ts || Date.now(), blob: await (await fetch(x.data)).blob() }); next.photos[x.id] = { ref: x.ref, ts: x.ts || Date.now() }; } catch {} }
+      S = next; save(); render(); msg(ph.length ? `가져왔어요. (사진 ${ph.length}장 포함)` : '가져왔어요.');
     } catch { msg('올바른 백업 파일이 아니에요.', true); }
   };
   $('#wsRestore').onclick = () => { S.removed = []; save(); render(); msg('지운 기본 항목을 되돌렸어요.'); };
@@ -334,7 +401,7 @@
     btn.disabled = false;
   };
   $('#wtSet').addEventListener('click', () => { $('#wsKey').value = kakaoKey(); $('#wsKeyMsg').textContent = ''; });
-  $('#wsReset').onclick = () => { if (confirm('예식 정보·체크·예산 등 모든 데이터를 지울까요? 되돌릴 수 없어요.')) { S = blank(); save(); render(); close('wsheet'); } };
+  $('#wsReset').onclick = () => { if (confirm('예식 정보·체크·예산·사진 등 모든 데이터를 지울까요? 되돌릴 수 없어요.')) { idb.clear().catch(() => {}); S = blank(); save(); render(); close('wsheet'); } };
 
   render();
 })();
