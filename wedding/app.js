@@ -226,6 +226,8 @@
     <div class="row"><button type="button" class="btn" id="wsRestore">지운 기본 항목 복원</button><button type="button" class="btn" id="wsUncheck">체크 모두 해제</button></div></section>
   <section><h3>예식장 검색 (선택)</h3><p class="s">예식장 이름으로 주소·전화번호를 찾아 줘요. 카카오 REST API 키를 넣으면 더 정확해요. 키가 없으면 무료 OpenStreetMap 검색을 써서 결과가 적을 수 있어요.</p>
     <div class="keyrow"><input id="wsKey" autocomplete="off" placeholder="카카오 REST API 키 (developers.kakao.com)" aria-label="카카오 REST API 키"><button type="button" class="btn" id="wsKeySave">저장</button></div><p class="s" id="wsKeyMsg" aria-live="polite"></p></section>
+  <section><h3>앱 정보</h3><p class="s">버전 <b id="appVer"></b> · 새 기능이 안 보이면 아래 버튼을 눌러 주세요. 저장한 데이터는 지워지지 않아요.</p>
+    <div class="row"><button type="button" class="btn" id="wsRefresh">최신 버전으로 새로고침</button></div></section>
   <section><h3>초기화</h3><button type="button" class="btn" id="wsReset">모든 데이터 지우기</button></section>
   <div class="foot"><button type="button" class="btn primary" id="wsClose">닫기</button></div></div></dialog>
 <div class="savebar" id="savebar" hidden><span id="saveMsg" aria-live="polite"></span><button type="button" class="btn" id="saveUndo">되돌리기</button><button type="button" class="btn primary" id="saveBtn">저장</button></div>
@@ -399,6 +401,14 @@
 
   /* ───────── 설정 · 백업 ───────── */
   const msg = (t, err) => { const m = $('#wsMsg'); m.textContent = t; m.className = 's' + (err ? ' err' : ''); };
+  $('#appVer').textContent = window.APP_VER || '';
+  $('#wsRefresh').onclick = async () => {   // 앱 파일 캐시와 서비스워커만 지우고 다시 불러온다 (예식 정보·체크·예산·사진은 그대로)
+    msg('새로 불러오는 중…');
+    try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch {}
+    const urls = [location.href, ...[...document.querySelectorAll('link[rel=stylesheet][href], script[src]')].map(e => e.href || e.src)];
+    await Promise.all(urls.map(u => fetch(u, { cache: 'reload' }).catch(() => {})));   // 브라우저 HTTP 캐시도 새 파일로 갱신
+    location.reload();
+  };
   $('#wtSet').onclick = () => { msg(''); dlg('wsheet').showModal(); };
   $('#wsClose').onclick = () => close('wsheet');
   dlg('wsheet').addEventListener('click', e => { if (e.target === dlg('wsheet')) close('wsheet'); });
