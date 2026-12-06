@@ -1,6 +1,6 @@
 /* 웨딩 앱 서비스워커 — 설치 가능 조건을 채우고, 인터넷이 없어도 앱이 열리게 한다.
    화면 파일은 "네트워크 우선"이라 새 버전을 올리면 다음 접속에서 바로 바뀌고, 오프라인일 때만 저장해 둔 파일을 쓴다. */
-const VER = 'wedding-v19';
+const VER = 'wedding-v20';
 const CORE = [
   './', 'index.html', 'app.js', 'plan-data.js', 'app.css', 'brand.css', 'install.js',
   'fonts.css', 'fonts/Roboto-Regular.woff2', 'fonts/Roboto-Medium.woff2', 'fonts/Roboto-Bold.woff2', 'fonts/WeddingSans-Regular.woff2', 'fonts/WeddingSans-Bold.woff2',
@@ -8,7 +8,7 @@ const CORE = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VER).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VER).then(c => Promise.all(CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -18,7 +18,7 @@ const isFont = u => /\.woff2?$/.test(u.pathname);
 async function networkFirst(req) {
   const cache = await caches.open(VER);
   try {
-    const res = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);
+    const res = await Promise.race([fetch(req, { cache: 'no-cache' }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);
     if (res && res.ok) cache.put(req, res.clone());
     return res;
   } catch {
