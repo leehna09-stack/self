@@ -89,9 +89,9 @@ window.PLAN_ITEMS = [
 
 /* 비용 묶음과 기본 줄 — 금액은 비워 두고 사용자가 상담 내용을 채운다 (단위: 만원) */
 window.COST_GROUPS = [
-  { id: 'hall', t: '예식장' },
-  { id: 'sdm',  t: '스드메 · 촬영' },
-  { id: 'etc',  t: '이후에 들어갈 비용' }
+  { id: 'hall', t: '예식장',        s: '예식장' },
+  { id: 'sdm',  t: '스드메 · 촬영', s: '스드메' },
+  { id: 'etc',  t: '그 외 비용',    s: '그 외' }
 ];
 window.COST_DEFAULTS = [
   { g: 'hall', label: '꽃장식 · 연출' },

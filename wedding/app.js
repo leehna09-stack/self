@@ -143,6 +143,7 @@
   }
 
   const num = (id, k, v, ph = '') => `<input class="n" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" data-id="${id}" value="${esc(v)}" placeholder="${ph}" aria-label="${k === 'amount' ? '금액(만원)' : ph}">`;
+  let bTab = (() => { try { return sessionStorage.getItem('wedding-btab') || 'hall'; } catch { return 'hall'; } })();   // 예산 화면에서 보고 있는 비용 묶음 탭(새로고침해도 유지)
   function budgetView() {
     const B = draft(), e = B.ev, c = calc(B);
     const grip = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
@@ -171,11 +172,13 @@
       <dl class="kv"><dt>예상 지출</dt><dd id="s-total">${won(c.total)}</dd><dt>남은 예산</dt><dd id="s-left" class="${B.budget && c.left < 0 ? 'late' : ''}">${B.budget ? won(c.left) : '-'}</dd>
         <dt>결제 완료</dt><dd id="s-paid">${won(c.paid)}</dd><dt>남은 결제</dt><dd id="s-unpaid">${won(c.unpaid)}</dd></dl>
       <div class="bar"><i id="s-bar" style="width:${B.budget ? Math.min(100, Math.round(c.total / B.budget * 100)) : 0}%"></i></div>
-      <p class="s">금액은 <b>1개(1인) 단가</b>이고 수량(인원)을 바꾸면 곱해서 합계에 반영돼요. 체크(□)는 결제 완료, “선납”은 계약금처럼 일부만 낸 금액이에요. 왼쪽 ≡를 끌어서 순서를 바꾸고, 고친 뒤에는 아래 <b>저장</b>을 눌러 주세요. 단위는 만원이에요.</p></section>${GROUPS.map(group).join('')}`;
+      <p class="s">금액은 <b>1개(1인) 단가</b>이고 수량(인원)을 바꾸면 곱해서 합계에 반영돼요. 체크(□)는 결제 완료, “선납”은 계약금처럼 일부만 낸 금액이에요. 왼쪽 ≡를 끌어서 순서를 바꾸고, 고친 뒤에는 아래 <b>저장</b>을 눌러 주세요. 단위는 만원이에요.</p></section>
+      <div class="subtabs" role="tablist" aria-label="비용 묶음">${GROUPS.map(g => `<button type="button" role="tab" class="stab${bTab === g.id ? ' on' : ''}" aria-selected="${bTab === g.id}" data-act="btab" data-g="${g.id}"><span>${g.s}</span><small id="bt-${g.id}">${won(c.by[g.id])}</small></button>`).join('')}</div>
+      ${group(GROUPS.find(g => g.id === bTab) || GROUPS[0])}`;
   }
   function updateSums() {
     const B = draft(), c = calc(B), set = (id, t) => { const el = $('#' + id); if (el) el.textContent = t; };
-    GROUPS.forEach(g => set('sum-' + g.id, won(c.by[g.id]))); set('mealsum', won(c.meal)); B.costs.forEach(r => set('lt-' + r.id, '= ' + won(lineTotal(r))));
+    GROUPS.forEach(g => { set('sum-' + g.id, won(c.by[g.id])); set('bt-' + g.id, won(c.by[g.id])); }); set('mealsum', won(c.meal)); B.costs.forEach(r => set('lt-' + r.id, '= ' + won(lineTotal(r))));
     set('s-total', won(c.total)); set('s-left', B.budget ? won(c.left) : '-'); set('s-paid', won(c.paid)); set('s-unpaid', won(c.unpaid));
     const bar = $('#s-bar'); if (bar) bar.style.width = (B.budget ? Math.min(100, Math.round(c.total / B.budget * 100)) : 0) + '%';
     $('#s-left')?.classList.toggle('late', !!B.budget && c.left < 0);
@@ -374,6 +377,7 @@
     else if (a === 'flt') { filter = t.dataset.k; render(); }
     else if (a === 'backup') exportData();
     else if (a === 'addc') { draft().costs.push({ id: 'k' + Date.now().toString(36), g: t.dataset.g, label: '', amount: '', qty: 1, paid: false, memo: '' }); render(); const L = [...document.querySelectorAll('input.l[data-k=label]')]; L[L.length - 1]?.focus(); }
+    else if (a === 'btab') { bTab = t.dataset.g; try { sessionStorage.setItem('wedding-btab', bTab); } catch {} const y = scrollY; render(); scrollTo(0, y); }
     else if (a === 'qty') { const r = draft().costs.find(c => c.id === id); r.qty = Math.max(1, Math.round((+r.qty || 1) + +t.dataset.d)); t.parentElement.querySelector('input').value = r.qty; updateSums(); }
     else if (a === 'rm') { const r = draft().costs.find(c => c.id === id); if (r && confirm(`“${r.label || '이 항목'}”을(를) 지울까요?${phN(r.id) ? ' 붙인 사진도 저장하면 함께 지워져요.' : ''}`)) { D.costs = D.costs.filter(c => c !== r); render(); } }
   });
