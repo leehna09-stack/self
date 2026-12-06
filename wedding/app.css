@@ -155,7 +155,7 @@ dialog::backdrop { background: rgba(17, 17, 17, .35); }
 .crow .lt { flex: none; margin-left: 2px; font-size: 11px; }
 .card > .s b { font-weight: 500; color: var(--text); }
 .ph { padding: 0 8px; }
-.crow.item.dragging { z-index: 4; background: var(--bg); outline: 1px solid var(--text); }
+.crow.item.dragging { z-index: 12; background: var(--bg); outline: 1px solid var(--text); }
 .crow.item.drop-before::before, .crow.item.drop-after::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--text); }
 .crow.item.drop-before::before { top: -1px; } .crow.item.drop-after::after { bottom: -1px; }
 .dragging-rows { user-select: none; -webkit-user-select: none; cursor: grabbing; }
