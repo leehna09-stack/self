@@ -133,3 +133,29 @@ dialog::backdrop { background: rgba(17, 17, 17, .35); }
 .th .x { position: absolute; top: 0; right: 0; width: 28px; height: 28px; border: 0; background: var(--text); color: var(--bg); font-size: 15px; line-height: 1; padding: 0; }
 #lbdlg { width: min(560px, calc(100vw - 16px)); max-height: 92dvh; overflow: auto; border: 1px solid var(--text); background: var(--bg); }
 #lbdlg img { width: 100%; display: block; }
+
+/* 예산 줄: 위아래 이동 · 단가 × 수량 */
+.crow { padding-left: 28px; }
+.crow.item, .crow.tot { padding-left: 0; }
+.crow.item { grid-template-columns: 28px 40px minmax(0, 1fr) 32px; align-items: center; }
+.crow.item .mv { grid-column: 1; grid-row: 1 / span 3; display: grid; gap: 4px; align-content: center; }
+.mv button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 9px; line-height: 1; }
+.mv button:disabled { opacity: .25; }
+.crow.item .ck { grid-column: 2; grid-row: 1; }
+.crow.item input.l { grid-column: 3; grid-row: 1; }
+.crow.item .x { grid-column: 4; grid-row: 1; }
+.crow.item .calc { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.crow.item .calc .n { flex: 1 1 80px; min-width: 80px; width: auto; }
+.crow.item .m2 { grid-row: 3; }
+.mul { color: var(--muted); }
+.qty { display: flex; flex: none; }
+.qty button { width: 30px; min-height: 40px; border: 1px solid var(--line); background: transparent; font-size: 15px; padding: 0; }
+.qty input { width: 44px; min-width: 0; text-align: center; border-left: 0; border-right: 0; padding: 8px 2px; }
+.crow .lt { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.card > .s b { font-weight: 500; color: var(--text); }
+/* 예산 저장 바 */
+.savebar { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 9; background: var(--bg); border-top: 1px solid var(--line); padding: 8px max(20px, calc((100vw - 520px) / 2)); display: flex; align-items: center; gap: 8px; }
+.savebar span { flex: 1; font-size: 11px; color: var(--muted); }
+.savebar .btn:disabled { opacity: .35; }
+.has-savebar .wrap { padding-bottom: 96px; }
+.has-savebar .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
