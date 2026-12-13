@@ -3070,14 +3070,16 @@ function nearSchedule(person, date) {
   return best;
 }
 
-// 앞으로 60일 안에 장소가 바뀌는 첫 날 (없으면 null)
+// 앞으로 60일 안에 장소가 옮겨지는 첫 날 (없으면 null)
+// 일정이 시작해서 옮기는 날은 그 시작일, 일정이 끝나 돌아가는 날은 일정의 마지막 날 (그날 오후에 옮김)
 function nextChange(person, date) {
   const now = getPlace(person, date);
   for (let i = 1; i <= 60; i++) {
     const ds = shiftDate(date, i);
     const p = getPlace(person, ds);
     if (p !== now) {
-      return { date: ds, place: p };
+      const s = scheduleOn(person, ds);
+      return { date: s !== null && s.startDate === ds ? ds : shiftDate(ds, -1), place: p };
     }
   }
   return null;
