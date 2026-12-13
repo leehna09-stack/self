@@ -838,6 +838,7 @@ function onCloudData(list) {
   }
   if (!document.getElementById("formModal").classList.contains("hidden")) {
     updateSaveBar();
+    drawHistory(document.getElementById("formHistory"));
   }
 
   // 날짜 상세창이 열려 있으면 내용도 새로고침
@@ -1554,7 +1555,10 @@ function openForm(preset) {
   document.getElementById("formTitle").textContent = editingIds.length > 0 ? "일정 수정" : "일정 추가";
   document.getElementById("saveBtn").textContent = editingIds.length > 0 ? "수정 저장" : "일정 추가";
   syncPicker();
+  document.getElementById("formToast").hidden = true;
+  drawHistory(document.getElementById("formHistory"));
   document.getElementById("formModal").classList.remove("hidden");
+  document.querySelector("#formModal .modal-box").scrollTop = 0;
   document.querySelector("#formModal .modal-title button").focus();
 }
 
@@ -3021,7 +3025,9 @@ function goLocToday() {
 
 // 아래쪽에 잠깐 보이는 안내 (undo가 있으면 "되돌리기" 버튼)
 function showLocToast(text, undo) {
-  const box = document.getElementById("locToast");
+  // 일정 추가 창이 열려 있으면 그 창의 안내칸, 아니면 가족 위치 창의 안내칸
+  const formOpen = !document.getElementById("formModal").classList.contains("hidden");
+  const box = document.getElementById(formOpen ? "formToast" : "locToast");
   box.innerHTML = "";
   const span = document.createElement("span");
   span.textContent = text;
@@ -3107,7 +3113,11 @@ function deleteGroup(sched) {
   const items = g.map(function (s) {
     return { person: s.person, place: s.place, startDate: s.startDate, endDate: s.endDate };
   });
-  window.cloud.save(g.map(function (s) { return s.id; }), []).then(function () {
+  const ids = g.map(function (s) { return s.id; });
+  window.cloud.save(ids, []).then(function () {
+    if (editingIds.some(function (id) { return ids.indexOf(id) >= 0; })) {
+      openForm();
+    }
     showLocToast("일정을 삭제했어요", function () {
       return window.cloud.save([], items);
     });
@@ -3239,6 +3249,74 @@ function renderLoc() {
       row.appendChild(stack);
     }
     list.appendChild(row);
+  });
+
+  drawHistory(document.getElementById("locHistory"));
+}
+
+// ===== 일정 내역 (가족 위치·일정 추가 화면 아래): 지난 일정은 취소선, 줄마다 수정·삭제 =====
+
+// 같은 기간·장소를 함께 가는 일정끼리 묶어서, 시작일이 늦은 것부터
+function scheduleGroups() {
+  const map = {};
+  schedules.forEach(function (s) {
+    const key = s.place + "|" + s.startDate + "|" + s.endDate;
+    if (!map[key]) {
+      map[key] = { place: s.place, startDate: s.startDate, endDate: s.endDate, items: [] };
+    }
+    map[key].items.push(s);
+  });
+  return Object.keys(map).map(function (k) {
+    return map[k];
+  }).sort(function (a, b) {
+    return b.startDate.localeCompare(a.startDate) || b.endDate.localeCompare(a.endDate);
+  });
+}
+
+function drawHistory(box) {
+  box.innerHTML = "";
+  box.appendChild(el("span", "loc-lab", "일정 내역"));
+  const groups = scheduleGroups();
+  if (groups.length === 0) {
+    box.appendChild(el("div", "hist-empty", "등록한 일정이 없어요"));
+    return;
+  }
+  const today = todayString();
+  groups.forEach(function (g) {
+    const names = people.filter(function (p) {
+      return g.items.some(function (s) { return s.person === p; });
+    });
+    const row = el("div", "hist-row" + (g.endDate < today ? " past" : ""));
+    const body = el("div", "hist-body");
+    const who = el("div", "hist-who");
+    names.forEach(function (p) {
+      who.appendChild(el("span", "hist-chip", p));
+    });
+    who.appendChild(el("span", "loc-badge " + PLACE_CLASS[g.place], PLACE_SHORT[g.place]));
+    body.appendChild(who);
+    body.appendChild(el("div", "hist-date",
+      shortDay(g.startDate) + " ~ " + shortDay(g.endDate) + " · " + (daysBetween(g.startDate, g.endDate) + 1) + "일"));
+    row.appendChild(body);
+
+    const acts = el("div", "loc-acts");
+    const edit = el("button", "");
+    edit.type = "button";
+    edit.innerHTML = ICON_PEN;
+    edit.setAttribute("aria-label", names.join("·") + " 일정 수정");
+    edit.onclick = function () {
+      editGroup(g.items[0]);
+    };
+    const del = el("button", "del");
+    del.type = "button";
+    del.innerHTML = ICON_TRASH;
+    del.setAttribute("aria-label", names.join("·") + " 일정 삭제");
+    del.onclick = function () {
+      deleteGroup(g.items[0]);
+    };
+    acts.appendChild(edit);
+    acts.appendChild(del);
+    row.appendChild(acts);
+    box.appendChild(row);
   });
 }
 
