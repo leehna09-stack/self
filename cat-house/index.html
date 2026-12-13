@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261114u">
+  <link rel="stylesheet" href="style.css?v=20261114v">
 </head>
 <body>
   <div id="splash" class="splash" aria-hidden="true">
@@ -81,6 +81,7 @@
         <button type="button" class="round-btn" onclick="closeForm()" aria-label="뒤로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <h2 id="formTitle">일정 추가</h2>
       </div>
+      <div id="formToast" class="loc-toast" role="status" hidden></div>
 
       <div class="form-box">
         <fieldset class="people-check">
@@ -119,6 +120,7 @@
           <button id="saveBtn" onclick="addSchedule()">일정 추가</button>
         </div>
       </div>
+      <div id="formHistory" class="loc-card"></div>
     </div>
   </div>
 
@@ -169,6 +171,7 @@
       </div>
       <div id="locBanner" class="loc-banner"></div>
       <div id="locList" class="loc-card"></div>
+      <div id="locHistory" class="loc-card"></div>
     </div>
   </div>
 
@@ -756,6 +759,6 @@
     window.dispatchEvent(new Event("cloud-ready"));
   </script>
 
-  <script src="script.js?v=20261114w"></script>
+  <script src="script.js?v=20261114x"></script>
 </body>
 </html>
