@@ -9,6 +9,11 @@ let currentDetailDate = "";
 // 지금 달력에서 보고 있는 장소 ("송정지구", "산본집", "제주도")
 let viewPlace = "산본집";
 
+// 장소 탭을 이 사용자가 지금 있는 곳으로 자동으로 맞출지 (탭을 직접 고르거나 알림으로 열면 false)
+let placeAuto = true;
+// 서버에서 일정을 처음 받았는지 (처음 받았을 때 한 번만 탭을 다시 맞춤)
+let schedulesLoadedOnce = false;
+
 // 지금 보고 있는 달 (처음에는 오늘이 속한 달)
 let viewYear = new Date().getFullYear();
 let viewMonth = new Date().getMonth(); // 0=1월, 1=2월, ... 11=12월
@@ -148,6 +153,25 @@ function getPlaces(person, date, list) {
     }
   }
   return out;
+}
+
+// 그 사람이 지금 있는 장소 (이동하는 날은 낮 12시 전이면 이동 전 장소, 이후면 이동 후 장소)
+function currentPlaceOf(person) {
+  const parts = getPlaces(person, todayString());
+  return new Date().getHours() < 12 ? parts[0] : parts[parts.length - 1];
+}
+
+// 장소 탭을 지금 사용자가 있는 곳으로 맞춤 (바뀌었으면 true, 직접 고른 뒤에는 건드리지 않음)
+function applyMyPlaceTab() {
+  if (!placeAuto || getUser() === "") {
+    return false;
+  }
+  const here = currentPlaceOf(getUser());
+  if (here === viewPlace) {
+    return false;
+  }
+  viewPlace = here;
+  return true;
 }
 
 // 특정 날짜에 산본집에 사람이 있는지 (오전이나 오후에 잠깐이라도 있으면 true)
@@ -374,6 +398,11 @@ function chooseUser(name) {
   updateBell();
   refreshPush();
   drawBirthday();
+  placeAuto = true;
+  if (applyMyPlaceTab()) {
+    drawCalendar();
+    watchMonthPhotos();
+  }
 }
 
 // 사용자를 아직 안 골랐으면 선택창을 띄움
@@ -754,6 +783,7 @@ function gotoActivity(a) {
   updateBell();
   closeNotif();
   viewPlace = a.place;
+  placeAuto = false;
   viewYear = Number(a.date.slice(0, 4));
   viewMonth = Number(a.date.slice(5, 7)) - 1;
   drawCalendar();
@@ -828,6 +858,14 @@ function onCloudData(list) {
   schedules.length = 0;
   for (let i = 0; i < list.length; i++) {
     schedules.push(list[i]);
+  }
+
+  // 처음 일정을 받았을 때 한 번: 이 사용자가 지금 있는 곳의 탭으로 (사진·영상도 그 장소 것을 받음)
+  if (!schedulesLoadedOnce) {
+    schedulesLoadedOnce = true;
+    if (applyMyPlaceTab()) {
+      watchMonthPhotos();
+    }
   }
 
   drawCalendar();
@@ -1376,6 +1414,7 @@ function switchPlace(place) {
     return;
   }
   viewPlace = place;
+  placeAuto = false;
   drawCalendar();
   watchMonthPhotos();
 }
@@ -3384,7 +3423,8 @@ if (!RULES_READY) {
   document.querySelector('#place option[value="송정지구"]').remove();
 }
 
-// 일정이 비어 있는 상태로 달력을 먼저 그림
+// 일정이 비어 있는 상태로 달력을 먼저 그림 (이 사용자의 평소 위치 탭으로 시작)
+applyMyPlaceTab();
 drawCalendar();
 drawBirthday();
 document.addEventListener("visibilitychange", function () {
