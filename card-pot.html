@@ -1,109 +1,219 @@
 <!doctype html>
 <html lang="ko">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>가족 카드게임 정산</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
-:root{--bg:#f6f4ef;--fg:#222;--card:#fff;--line:#ddd;--pos:#1a7f37;--neg:#c62828;--acc:#2f5fd0}
-@media(prefers-color-scheme:dark){:root{--bg:#171717;--fg:#eee;--card:#242424;--line:#3a3a3a;--pos:#5fd37d;--neg:#ff8a80;--acc:#7da2ff}}
+:root{--bg:#f3f1ec;--fg:#1f2326;--mute:#6b7378;--card:#fff;--line:#dcd9d2;--felt:#2f6b4f;--felt2:#265a42;--pos:#1a7f37;--neg:#c62828;--acc:#2f5fd0;--coin:#f2b632;--coin2:#b9801a}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181a;--fg:#ececea;--mute:#98a1a6;--card:#202427;--line:#363c40;--felt:#245a42;--felt2:#1c4834;--pos:#5fd37d;--neg:#ff8a80;--acc:#7da2ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15181a;--fg:#ececea;--mute:#98a1a6;--card:#202427;--line:#363c40;--felt:#245a42;--felt2:#1c4834;--pos:#5fd37d;--neg:#ff8a80;--acc:#7da2ff;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;max-width:480px;margin-inline:auto}
+body{margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;max-width:520px}
 h1{font-size:20px;margin:0 0 12px}h2{font-size:15px;margin:0 0 8px}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
-input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
-button{cursor:pointer}button.main{background:var(--acc);color:#fff;border:0}
-.row{display:flex;gap:8px;align-items:center;margin-bottom:6px}.row input{flex:1;min-width:0}
-.win{display:flex;flex-wrap:wrap;gap:8px}.win button{flex:1 1 40%;padding:12px}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{cursor:default}
+button.main{background:var(--acc);color:#fff;border:0;font-weight:700;font-size:18px;padding:14px;width:100%}
+button.dokbtn{border-color:var(--neg);color:var(--neg);width:100%}
+button.dokbtn.on{background:var(--neg);color:#fff}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}.row>*{flex:1}
+small,.mute{color:var(--mute)}
+#msg{font-weight:600;min-height:1.4em;margin:0 0 6px}
+
+/* 카드 테이블 */
+#table{position:relative;width:100%;aspect-ratio:1/1;max-width:420px;margin:4px auto 0;border-radius:50%;background:radial-gradient(circle at 50% 40%,var(--felt),var(--felt2));border:6px solid var(--line)}
+#pot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34%;aspect-ratio:1/1;border-radius:50%;background:rgba(0,0,0,.28);border:2px dashed rgba(255,255,255,.45);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:12px;padding:6px}
+#pot b{font-size:clamp(14px,4.5vw,20px);font-variant-numeric:tabular-nums}
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:0;color:#fff;width:84px}
+.seat .av{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:700;color:#fff;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .15s}
+.seat:not(:disabled):hover .av,.seat:not(:disabled):focus-visible .av{transform:scale(1.1)}
+.seat.sel .av{border-color:var(--coin);box-shadow:0 0 0 4px var(--coin)}
+.seat .nm{font-size:13px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.seat .bl{font-size:12px;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.45);border-radius:99px;padding:0 7px}
+.seat .bl.p{color:#8ff0a4}.seat .bl.n{color:#ffb4ab}
+.tag{position:absolute;top:-9px;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;white-space:nowrap}
+.tag.lead{right:-8px;background:var(--coin);color:#3a2a00}
+.tag.dk{left:-10px;background:var(--neg);color:#fff}
+.tag.free{left:-10px;background:#fff;color:#1f2326}
+.coin{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe08a,var(--coin) 55%,var(--coin2));border:1px solid var(--coin2);pointer-events:none;z-index:5}
+.hint{text-align:center;font-size:13px;margin:10px 0 0}
+
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 td:first-child,th:first-child{text-align:left}
 .pos{color:var(--pos);font-weight:600}.neg{color:var(--neg);font-weight:600}
-small{opacity:.7}
+.bar{height:6px;border-radius:3px;margin-top:3px;margin-left:auto;background:var(--pos)}.bar.n{background:var(--neg)}
+ul{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
+@media(prefers-reduced-motion:reduce){.seat .av{transition:none}}
 </style>
-</head>
-<body>
-<h1>🃏 가족 카드게임 정산</h1>
+
+<h1>가족 카드게임 정산</h1>
 
 <section>
-  <h2>1. 참가자 · 참가비</h2>
-  <div class="row"><input id="name" placeholder="이름 입력" maxlength="10"><button id="add">추가</button></div>
-  <div id="plist"></div>
-  <div class="row" style="margin-top:8px"><span>판당 참가비</span><input id="ante" type="number" min="0" step="100" value="1000"><span>원</span></div>
+  <p id="msg"></p>
+  <div id="table"><div id="pot"><small style="color:#fff">판돈</small><b id="potv"></b></div></div>
+  <p class="hint mute" id="dues"></p>
+  <div class="row" id="ctl"></div>
 </section>
 
 <section>
-  <h2>2. 이번 판 승자 <small id="potinfo"></small></h2>
-  <div class="win" id="win"></div>
-</section>
-
-<section>
-  <h2>3. 누적 손익</h2>
+  <h2>누적 손익</h2>
   <table id="board"></table>
-  <div class="row" style="margin-top:10px"><button id="undo">↩ 마지막 판 취소</button><button id="reset">전체 초기화</button></div>
+  <ul id="log" class="mute"></ul>
+  <div class="row"><button id="undo">마지막 판 취소</button><button id="reset">전체 초기화</button></div>
   <small id="count"></small>
 </section>
 
 <script>
 const $ = id => document.getElementById(id);
+const P = ['엄마', '아빠', '한나', '한비'], A = 1000;
 let S;
-try { S = JSON.parse(localStorage.getItem('cardpot')); } catch {}
-S = S || { players: [], rounds: [] }; // round = {ante, players:[name], winner:name}
-const save = () => { try { localStorage.setItem('cardpot', JSON.stringify(S)); } catch {} };
+try { S = JSON.parse(localStorage.getItem('cardpot2')); } catch {}
+S = S || { rounds: [] }; // round = {dues:[4], winner, kind:'win'|'dok', giver?, taker?}
+const save = () => { try { localStorage.setItem('cardpot2', JSON.stringify(S)); } catch {} };
 const won = n => (n > 0 ? '+' : '') + n.toLocaleString() + '원';
-const ante = () => Math.max(0, Math.floor(+$('ante').value) || 0);
+const color = i => `hsl(${i * 57 + 15} 50% 38%)`;
+const sum = a => a.reduce((x, y) => x + y, 0);
 
-// 손익 = 참가한 판마다 -참가비, 이긴 판은 +(참가비 × 인원)
+let mode = 'idle'; // idle → live → (pickGiver → pickTaker) → idle
+let giver = -1, busy = false;
+
+// 직전 판이 독박으로 끝났으면: 받은 사람 2배, 씌운 사람 면제 (한 번만)
+function nextDues() {
+  const d = P.map(() => A), l = S.rounds[S.rounds.length - 1];
+  if (l && l.kind === 'dok') { d[l.taker] = 2 * A; d[l.giver] = 0; }
+  return d;
+}
+// 손익 = -낸 참가비 + (이겼으면 판돈 전체). 독박 판은 씌운 사람이 판돈을 가져감
 function balances() {
-  const b = Object.fromEntries(S.players.map(p => [p, 0]));
-  for (const r of S.rounds) {
-    for (const p of r.players) b[p] = (b[p] || 0) - r.ante;
-    b[r.winner] = (b[r.winner] || 0) + r.ante * r.players.length;
-  }
+  const b = P.map(() => 0);
+  for (const r of S.rounds) { r.dues.forEach((d, i) => b[i] -= d); b[r.winner] += sum(r.dues); }
   return b;
 }
 
+const MSG = {
+  idle: '시작을 눌러 참가비를 걷으세요',
+  live: '이긴 사람을 누르면 판이 끝나요',
+  pickGiver: '독박을 씌운 사람을 누르세요',
+  pickTaker: () => `${P[giver]}에게 독박을 받은 사람을 누르세요`
+};
+
 function render() {
-  $('plist').replaceChildren(...S.players.map(p => {
-    const d = document.createElement('div'); d.className = 'row';
-    const s = document.createElement('span'); s.style.flex = 1; s.textContent = p;
-    const x = document.createElement('button'); x.textContent = '삭제';
-    x.onclick = () => { S.players = S.players.filter(q => q !== p); save(); render(); };
-    d.append(s, x); return d;
-  }));
-  const n = S.players.length;
-  $('potinfo').textContent = n ? `(판돈 ${(n * ante()).toLocaleString()}원 = ${n}명 × ${ante().toLocaleString()}원)` : '';
-  $('win').replaceChildren(...S.players.map(p => {
-    const b = document.createElement('button'); b.textContent = '🏆 ' + p;
-    b.onclick = () => {
-      if (n < 2) return;
-      S.rounds.push({ ante: ante(), players: [...S.players], winner: p }); save(); render();
-    };
-    return b;
-  }));
-  const bal = balances(), wins = {};
-  S.rounds.forEach(r => wins[r.winner] = (wins[r.winner] || 0) + 1);
-  const rows = Object.keys(bal).sort((a, b) => bal[b] - bal[a]);
+  const bal = balances(), dues = nextDues(), top = Math.max(...bal, 0);
+  const wins = P.map((_, i) => S.rounds.filter(r => r.winner === i).length);
+  const m = MSG[mode]; $('msg').textContent = typeof m === 'function' ? m() : m;
+
+  const table = $('table');
+  table.querySelectorAll('.seat').forEach(e => e.remove());
+  P.forEach((p, i) => {
+    const a = -Math.PI / 2 + i * Math.PI / 2;
+    const s = document.createElement('button'); s.className = 'seat' + (mode === 'pickTaker' && i === giver ? ' sel' : ''); s.dataset.i = i;
+    s.style.left = 50 + 38 * Math.cos(a) + '%'; s.style.top = 50 + 38 * Math.sin(a) + '%';
+    s.disabled = mode === 'idle' || busy;
+    const av = document.createElement('span'); av.className = 'av'; av.style.background = color(i); av.textContent = p;
+    const tag = (cls, t) => { const e = document.createElement('span'); e.className = 'tag ' + cls; e.textContent = t; av.append(e); };
+    if (top > 0 && bal[i] === top) tag('lead', '1등');
+    if (dues[i] > A) tag('dk', '독박 ×2'); else if (dues[i] === 0) tag('free', '면제');
+    const bl = document.createElement('span'); bl.className = 'bl ' + (bal[i] > 0 ? 'p' : bal[i] < 0 ? 'n' : ''); bl.textContent = won(bal[i]);
+    s.append(av, bl);
+    s.onclick = () => seatClick(i);
+    table.append(s);
+  });
+
+  const total = sum(dues);
+  $('pot').firstElementChild.textContent = '판돈';
+  $('potv').textContent = (mode === 'idle' ? 0 : total).toLocaleString() + '원';
+  $('dues').textContent = '이번 판 참가비  ' + P.map((p, i) => `${p} ${dues[i] ? dues[i].toLocaleString() : '면제'}`).join(' · ');
+
+  const ctl = $('ctl'); ctl.replaceChildren();
+  if (mode === 'idle') {
+    const b = document.createElement('button'); b.className = 'main'; b.textContent = '시작 (참가비 걷기)'; b.disabled = busy; b.onclick = start; ctl.append(b);
+  } else {
+    const d = document.createElement('button'); d.className = 'dokbtn' + (mode !== 'live' ? ' on' : ''); d.textContent = mode === 'live' ? '독박으로 끝내기' : '독박 선택 취소';
+    d.disabled = busy; d.onclick = () => { mode = mode === 'live' ? 'pickGiver' : 'live'; giver = -1; render(); };
+    const c = document.createElement('button'); c.textContent = '판 취소'; c.disabled = busy; c.onclick = () => { mode = 'idle'; giver = -1; render(); };
+    ctl.append(d, c);
+  }
+
+  const max = Math.max(...bal.map(Math.abs), 1);
   const t = $('board'); t.replaceChildren();
   t.insertAdjacentHTML('beforeend', '<tr><th>이름</th><th>승</th><th>손익</th></tr>');
-  rows.forEach(p => {
+  P.map((p, i) => i).sort((x, y) => bal[y] - bal[x]).forEach(i => {
     const tr = t.insertRow();
-    tr.insertCell().textContent = p;
-    tr.insertCell().textContent = wins[p] || 0;
-    const c = tr.insertCell(); c.textContent = won(bal[p]); c.className = bal[p] > 0 ? 'pos' : bal[p] < 0 ? 'neg' : '';
+    tr.insertCell().textContent = P[i];
+    tr.insertCell().textContent = wins[i];
+    const c = tr.insertCell(); c.className = bal[i] > 0 ? 'pos' : bal[i] < 0 ? 'neg' : '';
+    c.textContent = won(bal[i]);
+    const b = document.createElement('div'); b.className = 'bar' + (bal[i] < 0 ? ' n' : ''); b.style.width = Math.abs(bal[i]) / max * 100 + '%';
+    c.append(b);
   });
-  $('count').textContent = `총 ${S.rounds.length}판 진행` + (S.rounds.length && rows.length ? ` · 현재 1등: ${rows[0]}` : '');
+  $('log').replaceChildren(...S.rounds.map((r, k) => {
+    const li = document.createElement('li'), pot = sum(r.dues).toLocaleString();
+    li.textContent = r.kind === 'dok' ? `${k + 1}판 · 독박 ${P[r.giver]} → ${P[r.taker]} · ${P[r.winner]} 판돈 ${pot}원 획득` : `${k + 1}판 · ${P[r.winner]} 승 · 판돈 ${pot}원`;
+    return li;
+  }).reverse().slice(0, 5));
+  $('count').textContent = `총 ${S.rounds.length}판 진행` + (top > 0 ? ` · 현재 1등: ${P[bal.indexOf(top)]}` : '');
 }
 
-$('add').onclick = () => {
-  const v = $('name').value.trim();
-  if (!v || S.players.includes(v)) return;
-  S.players.push(v); $('name').value = ''; save(); render();
+// 동전 연출
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fly(from, to, delay) {
+  const d = document.createElement('i'); d.className = 'coin'; $('table').append(d);
+  const a = d.animate([
+    { transform: `translate(${from.x - 9}px,${from.y - 9}px) scale(1)` },
+    { transform: `translate(${to.x - 9}px,${to.y - 9}px) scale(.8)` }
+  ], { duration: 550, delay, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
+  return a.finished.then(() => d.remove(), () => d.remove());
+}
+function center(el) {
+  const t = $('table').getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2 - t.left, y: r.top + r.height / 2 - t.top };
+}
+const seatEl = i => document.querySelector(`.seat[data-i="${i}"]`).firstChild;
+
+async function start() {
+  if (busy) return;
+  const dues = nextDues();
+  busy = true; mode = 'live'; render();
+  if (!reduce) {
+    const pot = center($('pot')); let shown = 0, k = 0;
+    $('potv').textContent = '0원';
+    const coins = dues.flatMap((d, i) => Array(d / A).fill(i)); // 낸 금액만큼 동전 (독박은 2개, 면제는 0개)
+    await Promise.all(coins.map(i => fly(center(seatEl(i)), pot, k++ * 90).then(() => {
+      shown += A; $('potv').textContent = shown.toLocaleString() + '원';
+    })));
+  }
+  busy = false; render();
+}
+
+async function end(r) {
+  busy = true; render();
+  if (!reduce) {
+    const pot = center($('pot')), to = center(seatEl(r.winner));
+    await $('pot').animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.12)' }, { transform: 'translate(-50%,-50%) scale(1)' }], 260).finished;
+    $('potv').textContent = '0원';
+    await Promise.all(Array.from({ length: sum(r.dues) / A }, (_, k) => fly(pot, to, k * 70)));
+  }
+  S.rounds.push(r); save();
+  mode = 'idle'; giver = -1; busy = false; render();
+}
+
+function seatClick(i) {
+  if (busy) return;
+  const dues = nextDues();
+  if (mode === 'live') end({ dues, winner: i, kind: 'win' });
+  else if (mode === 'pickGiver') { giver = i; mode = 'pickTaker'; render(); }
+  else if (mode === 'pickTaker' && i !== giver) end({ dues, winner: giver, kind: 'dok', giver, taker: i });
+}
+
+$('undo').onclick = () => { if (busy || mode !== 'idle') return; S.rounds.pop(); save(); render(); };
+let armed;
+$('reset').onclick = () => {
+  if (busy) return;
+  if (armed) { clearTimeout(armed); armed = 0; $('reset').textContent = '전체 초기화'; S.rounds = []; mode = 'idle'; save(); render(); return; }
+  $('reset').textContent = '한 번 더 누르면 기록 삭제';
+  armed = setTimeout(() => { armed = 0; $('reset').textContent = '전체 초기화'; }, 3000);
 };
-$('name').onkeydown = e => e.key === 'Enter' && $('add').click();
-$('ante').oninput = render;
-$('undo').onclick = () => { S.rounds.pop(); save(); render(); };
-$('reset').onclick = () => { if (confirm('판 기록을 모두 지울까요? (참가자는 유지)')) { S.rounds = []; save(); render(); } };
 render();
 </script>
-</body>
-</html>
