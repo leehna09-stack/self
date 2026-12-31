@@ -893,6 +893,11 @@ const BIRTHDAYS = [
     name: "한비", year: 2026, month: 11, day: 13,
     self: { title: "소중한 내 동생 한비야 💛 생일 축하해!", text: "소중한 너의 20대를 뜻깊은 하루하루로 채워가길 바래." },
     others: { title: "오늘은 한비의 생일이에요!", text: "한비에게 축하 인사를 전해 주세요 🎉" }
+  },
+  {
+    name: "신년", month: 1, day: 1, everyone: true, always: true,
+    icon: "🌅", pop: ["🎊", "🌅", "🎉"],
+    self: { title: "새해 복 많이 받으세요 🎍", text: "올해도 우리 가족 모두 건강하고, 웃는 날이 가득하길 바라요." }
   }
 ];
 const BIRTHDAY_CLOSED_KEY = "catHouseBirthdayClosed";    // 상단 배너를 ✕로 닫은 날
@@ -960,11 +965,17 @@ function drawBirthday() {
   banner.hidden = true;
   modal.classList.add("hidden");
   const b = birthdayToday();
-  if (b === null || !birthdaySetting.on) {
+  // 생일은 관리 스위치를 따르고, 신년(always)은 항상 보임. 사용자 선택 창과 겹치지 않게 사용자를 고른 뒤에만
+  if (b === null || (!birthdaySetting.on && !b.always) || (b.everyone && getUser() === "")) {
     return;
   }
   const key = birthdayKey(b);
-  const mine = (getUser() === b.name);
+  const mine = (b.everyone || getUser() === b.name);
+  document.getElementById("birthdayIcon").textContent = b.icon || "🎂";
+  const pop = b.pop || ["🎈", "🎂", "🎉"];
+  document.querySelectorAll("#birthdayPopIcons span").forEach(function (s, i) {
+    s.textContent = pop[i];
+  });
   if (mine && readFlag(BIRTHDAY_SEEN_KEY) !== key) {
     document.getElementById("birthdayModalTitle").textContent = b.self.title;
     document.getElementById("birthdayModalMsg").textContent = b.self.text;
