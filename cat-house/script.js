@@ -908,10 +908,10 @@ const BIRTHDAYS = [
     self: { title: "삼일절, 그날의 만세를 기억해요", text: "1919년 3월 1일, 나라를 되찾으려 외치던 마음을 떠올려 보는 하루예요." } },
   { name: "어린이날", dates: ["2027-05-05"], everyone: true, always: true, skip: true,
     icon: "🎈", pop: ["🎈", "🎠", "🎈"], btn: "신난다 🎈",
-    self: { title: "오늘은 어린이날! 마음만은 영원한 어린이 🎈", text: "엄마 아빠 한비 한나, 오늘은 다 같이 동심으로 돌아가 신나게 놀아요." } },
+    self: { title: "오늘은 어린이날! 🎈", text: "마음만은 영원한 어린이, 엄마 아빠 한비 한나 모두 동심으로 돌아가 신나게 놀아요." } },
   { name: "부처님오신날", dates: ["2027-05-13"], everyone: true, always: true, skip: true,
     icon: "🪷", pop: ["🪷", "🏮", "🪷"], btn: "감사합니다 🙏",
-    self: { title: "부처님오신날, 마음 편안한 하루 되세요 🪷", text: "연등처럼 따뜻한 마음이 우리 가족에게 가득하길 바라요." } },
+    self: { title: "부처님오신날, 평안한 하루 되세요 🪷", text: "연등처럼 따뜻한 마음이 우리 가족에게 가득하길 바라요." } },
   { name: "현충일", dates: ["2027-06-06"], everyone: true, always: true, skip: true,
     icon: "🇰🇷", pop: ["🌹", "🇰🇷", "🌹"], btn: "감사한 마음으로 🙏",
     self: { title: "오늘은 현충일이에요", text: "나라를 지켜 주신 분들께 감사하며, 오전 10시에 1분간 묵념해요." } },
@@ -1039,7 +1039,7 @@ function fitBirthdayTitles() {
     const el = document.getElementById(id);
     el.style.fontSize = "";
     let size = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth + 1 && size > 10) {
+    while (el.scrollWidth > el.clientWidth + 1 && size > 8) {
       size -= 0.5;
       el.style.fontSize = size + "px";
     }
