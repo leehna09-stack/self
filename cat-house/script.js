@@ -897,7 +897,7 @@ const BIRTHDAYS = [
   {
     name: "신년", month: 1, day: 1, everyone: true, always: true,
     icon: "🌅", pop: ["🎊", "🌅", "🎉"],
-    self: { title: "새해 복 많이 받으세요 🎍", text: "올해도 우리 가족 모두 건강하고, 웃는 날이 가득하길 바라요." }
+    self: { title: "엄마 아빠 그리고 한비, 새해 복 많이 받으세요 🎍", text: "올해도 우리 가족 모두 건강하고, 웃는 날이 가득하길 바라요." }
   }
 ];
 const BIRTHDAY_CLOSED_KEY = "catHouseBirthdayClosed";    // 상단 배너를 ✕로 닫은 날
