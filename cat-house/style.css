@@ -1845,6 +1845,16 @@ textarea:focus-visible {
   box-shadow: var(--shadow);
 }
 
+.birthday-banner .round-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+}
+
 .birthday-banner[hidden] {
   display: none;
 }
