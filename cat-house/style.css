@@ -1980,6 +1980,20 @@ textarea:focus-visible {
   display: none;
 }
 
+.birthday-skip-btn {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.birthday-skip-btn[hidden] {
+  display: none;
+}
+
 .birthday-pop-btn:hover {
   background-color: #57514d;
 }
