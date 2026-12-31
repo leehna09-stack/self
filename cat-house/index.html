@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261114v">
+  <link rel="stylesheet" href="style.css?v=20261114w">
 </head>
 <body>
   <div id="splash" class="splash" aria-hidden="true">
@@ -26,7 +26,7 @@
 
   <main class="app">
     <div id="birthdayBanner" class="birthday-banner" role="status" hidden>
-      <span class="birthday-icon" aria-hidden="true">🎂</span>
+      <span class="birthday-icon" id="birthdayIcon" aria-hidden="true">🎂</span>
       <div class="birthday-text"><b id="birthdayTitle"></b><span id="birthdayMsg"></span></div>
       <button type="button" class="round-btn" onclick="closeBirthday()" aria-label="닫기"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -194,10 +194,10 @@
 
   <div id="birthdayModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="birthdayModalTitle">
     <div class="modal-box birthday-pop">
-      <div class="birthday-pop-icons" aria-hidden="true"><span>🎈</span><span class="cake">🎂</span><span>🎉</span></div>
+      <div class="birthday-pop-icons" id="birthdayPopIcons" aria-hidden="true"><span>🎈</span><span class="cake">🎂</span><span>🎉</span></div>
       <h2 id="birthdayModalTitle"></h2>
       <p id="birthdayModalMsg"></p>
-      <button type="button" class="birthday-pop-btn" onclick="thanksBirthday()">고마워 💛</button>
+      <button type="button" class="birthday-pop-btn" id="birthdayPopBtn" onclick="thanksBirthday()">고마워 💛</button>
     </div>
   </div>
 
@@ -759,6 +759,6 @@
     window.dispatchEvent(new Event("cloud-ready"));
   </script>
 
-  <script src="script.js?v=20261114z"></script>
+  <script src="script.js?v=20261114z5"></script>
 </body>
 </html>
