@@ -898,7 +898,38 @@ const BIRTHDAYS = [
     name: "신년", month: 1, day: 1, everyone: true, always: true,
     icon: "🌅", btn: "2027 화이팅 🥳🎉", skip: true, pop: ["🎊", "🌅", "🎉"],
     self: { title: "엄마 아빠 그리고 한비, 새해 복 많이 받으세요 🎍", text: "올해도 우리 가족 모두 건강하고, 웃는 날이 가득하길 바라요." }
-  }
+  },
+  // ===== 2027년 공휴일 (dates = 쉬는 날 전부, 대체공휴일 포함) =====
+  { name: "설날", dates: ["2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09"], everyone: true, always: true, skip: true,
+    icon: "🧧", pop: ["🧧", "🍲", "🧧"], btn: "복 많이 받으세요 🧧",
+    self: { title: "설날, 새해 복 많이 받으세요 🧧", text: "따뜻한 세배와 맛있는 떡국으로 시작하는 한 해가 되길 바라요." } },
+  { name: "삼일절", dates: ["2027-03-01"], everyone: true, always: true, skip: true,
+    icon: "🇰🇷", pop: ["🇰🇷", "🇰🇷", "🇰🇷"], btn: "기억할게요 🇰🇷",
+    self: { title: "삼일절, 그날의 만세를 기억해요", text: "1919년 3월 1일, 나라를 되찾으려 외치던 마음을 떠올려 보는 하루예요." } },
+  { name: "어린이날", dates: ["2027-05-05"], everyone: true, always: true, skip: true,
+    icon: "🎈", pop: ["🎈", "🎠", "🎈"], btn: "신난다 🎈",
+    self: { title: "오늘은 어린이날! 마음만은 영원한 어린이 🎈", text: "엄마 아빠 한비 한나, 오늘은 다 같이 동심으로 돌아가 신나게 놀아요." } },
+  { name: "부처님오신날", dates: ["2027-05-13"], everyone: true, always: true, skip: true,
+    icon: "🪷", pop: ["🪷", "🏮", "🪷"], btn: "감사합니다 🙏",
+    self: { title: "부처님오신날, 마음 편안한 하루 되세요 🪷", text: "연등처럼 따뜻한 마음이 우리 가족에게 가득하길 바라요." } },
+  { name: "현충일", dates: ["2027-06-06"], everyone: true, always: true, skip: true,
+    icon: "🇰🇷", pop: ["🌹", "🇰🇷", "🌹"], btn: "감사한 마음으로 🙏",
+    self: { title: "오늘은 현충일이에요", text: "나라를 지켜 주신 분들께 감사하며, 오전 10시에 1분간 묵념해요." } },
+  { name: "광복절", dates: ["2027-08-15", "2027-08-16"], everyone: true, always: true, skip: true,
+    icon: "🇰🇷", pop: ["🎆", "🇰🇷", "🎆"], btn: "대한민국 만세 🇰🇷",
+    self: { title: "광복절, 되찾은 빛을 기억해요", text: "오늘은 태극기를 달고, 우리나라의 소중함을 떠올려 봐요." } },
+  { name: "추석", dates: ["2027-09-14", "2027-09-15", "2027-09-16"], everyone: true, always: true, skip: true,
+    icon: "🌕", pop: ["🥮", "🌕", "🍂"], btn: "한가위 보내요 🌕",
+    self: { title: "풍성한 한가위 보내세요 🌕", text: "보름달처럼 둥글고 넉넉한 마음으로, 가족 모두 송편 나눠 먹어요." } },
+  { name: "개천절", dates: ["2027-10-03", "2027-10-04"], everyone: true, always: true, skip: true,
+    icon: "🏔️", pop: ["🌅", "🏔️", "🌅"], btn: "뜻깊게 보낼게요 🌅",
+    self: { title: "개천절, 나라가 열린 날이에요", text: "하늘이 열린 뜻깊은 날, 우리 가족도 의미 있는 하루 보내요." } },
+  { name: "한글날", dates: ["2027-10-09", "2027-10-11"], everyone: true, always: true, skip: true,
+    icon: "📜", pop: ["✍️", "📜", "💛"], btn: "한 줄 남길게요 ✍️",
+    self: { title: "한글날, 고운 우리말 한마디 💛", text: "오늘은 가족에게 따뜻한 말 한 줄 남겨 보는 건 어때요?" } },
+  { name: "성탄절", dates: ["2027-12-25", "2027-12-27"], everyone: true, always: true, skip: true,
+    icon: "🎄", pop: ["🎅", "🎄", "🎁"], btn: "메리 크리스마스 🎅",
+    self: { title: "메리 크리스마스! 🎄", text: "산타가 우리 가족 모두에게 따뜻한 선물을 두고 갔길 바라요." } }
 ];
 const BIRTHDAY_CLOSED_KEY = "catHouseBirthdayClosed";    // 상단 배너를 ✕로 닫은 날
 const BIRTHDAY_SEEN_KEY = "catHouseBirthdayPopupSeen";   // 팝업에서 "고마워"를 누른 날
@@ -937,6 +968,12 @@ function birthdayToday() {
   const t = todayString();
   for (let i = 0; i < BIRTHDAYS.length; i++) {
     const b = BIRTHDAYS[i];
+    if (b.dates) {
+      if (b.dates.indexOf(t) >= 0) {
+        return b;
+      }
+      continue;
+    }
     if (Number(t.slice(5, 7)) === b.month && Number(t.slice(8, 10)) === b.day &&
         (b.year === undefined || Number(t.slice(0, 4)) === b.year)) {
       return b;
