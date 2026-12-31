@@ -896,7 +896,7 @@ const BIRTHDAYS = [
   },
   {
     name: "신년", month: 1, day: 1, everyone: true, always: true,
-    icon: "🌅", btn: "2027 화이팅 🥳🎉", pop: ["🎊", "🌅", "🎉"],
+    icon: "🌅", btn: "2027 화이팅 🥳🎉", skip: true, pop: ["🎊", "🌅", "🎉"],
     self: { title: "엄마 아빠 그리고 한비, 새해 복 많이 받으세요 🎍", text: "올해도 우리 가족 모두 건강하고, 웃는 날이 가득하길 바라요." }
   }
 ];
@@ -971,6 +971,7 @@ function drawBirthday() {
   }
   const key = birthdayKey(b);
   const mine = (b.everyone || getUser() === b.name);
+  document.getElementById("birthdaySkipBtn").hidden = !b.skip;
   document.getElementById("birthdayPopBtn").textContent = b.btn || "고마워 💛";
   document.getElementById("birthdayIcon").textContent = b.icon || "🎂";
   const pop = b.pop || ["🎈", "🎂", "🎉"];
@@ -1017,6 +1018,16 @@ function thanksBirthday() {
   const b = birthdayToday();
   if (b !== null) {
     writeFlag(BIRTHDAY_SEEN_KEY, birthdayKey(b));
+  }
+  drawBirthday();
+}
+
+// 팝업의 "더 이상 보지 않기": 팝업도 배너도 오늘은 이 폰에서 다시 안 뜸
+function skipBirthday() {
+  const b = birthdayToday();
+  if (b !== null) {
+    writeFlag(BIRTHDAY_SEEN_KEY, birthdayKey(b));
+    writeFlag(BIRTHDAY_CLOSED_KEY, birthdayKey(b));
   }
   drawBirthday();
 }
